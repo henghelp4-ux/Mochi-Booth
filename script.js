@@ -1,5 +1,3 @@
-import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-
 const video = document.getElementById('video');
 const arCanvas = document.getElementById('arCanvas');
 const arCtx = arCanvas.getContext('2d');
@@ -46,36 +44,57 @@ const themes = {
 };
 
 let faceLandmarker = null;
+let arReady = false;
 let lastVideoTime = -1;
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Initialize MediaPipe Face Landmarker
-async function initFaceTracker() {
+async function loadMediaPipe() {
   try {
-    const vision = await FilesetResolver.forVisionTasks(
+    return await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  } catch (err) {
+    console.warn('MediaPipe import failed:', err);
+    return null;
+  }
+}
+
+async function initFaceTracker() {
+  if (window.location.protocol === 'file:') {
+    arBadge.textContent = '📷 Use Live Server for AR tracking';
+    return;
+  }
+
+  const mod = await loadMediaPipe();
+  if (!mod?.FaceLandmarker || !mod?.FilesetResolver) {
+    arBadge.textContent = '📷 Camera Ready (AR fallback mode)';
+    return;
+  }
+
+  try {
+    const vision = await mod.FilesetResolver.forVisionTasks(
       'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
     );
-    faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+    faceLandmarker = await mod.FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath:
           'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-        delegate: 'GPU'
+        delegate: 'CPU'
       },
       runningMode: 'VIDEO',
       numFaces: 2
     });
+    arReady = true;
     arBadge.textContent = '✨ AR Face Tracking Ready';
   } catch (err) {
-    console.warn('AR Face Tracker failed to load:', err);
-    arBadge.textContent = '📷 Camera Ready (AR offline)';
+    console.warn('AR Face Tracker failed to init:', err);
+    arBadge.textContent = '📷 Camera Ready (AR fallback mode)';
   }
 }
 
 async function initCamera() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  if (!navigator.mediaDevices?.getUserMedia) {
     stageHint.textContent = 'Webcam API unavailable in this browser context.';
     return;
   }
@@ -95,7 +114,105 @@ async function initCamera() {
   }
 }
 
-// Real-Time AR Tracking Loop
+function drawFallbackArProp(targetCtx, width, height, propType) {
+  const cx = width * 0.5;
+  const cy = height * 0.48;
+  const faceWidth = width * 0.28;
+
+  targetCtx.save();
+  if (propType === 'bunny') {
+    const earW = faceWidth * 0.24;
+    const earH = faceWidth * 0.72;
+    const spread = faceWidth * 0.24;
+    [-spread, spread].forEach((offsetX, idx) => {
+      targetCtx.save();
+      targetCtx.translate(cx + offsetX, cy - faceWidth * 0.62);
+      targetCtx.rotate(idx === 0 ? -0.14 : 0.14);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, 0, earW, earH, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.fillStyle = '#ffb3d1';
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, earH * 0.05, earW * 0.52, earH * 0.72, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+    });
+  } else if (propType === 'glasses') {
+    const lensRadius = faceWidth * 0.22;
+    const gap = faceWidth * 0.24;
+    targetCtx.strokeStyle = '#ff4d94';
+    targetCtx.lineWidth = 6;
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx - gap + lensRadius * 0.5, cy - 10);
+    targetCtx.lineTo(cx + gap - lensRadius * 0.5, cy - 10);
+    targetCtx.stroke();
+    [-gap, gap].forEach((ox) => {
+      drawHeartShape(targetCtx, cx + ox, cy - lensRadius * 0.85, lensRadius * 1.4, 'rgba(255, 77, 148, 0.55)', '#ffffff');
+    });
+  } else if (propType === 'blush') {
+    [-0.24, 0.24].forEach((offset) => {
+      const bx = cx + faceWidth * offset;
+      const by = cy + faceWidth * 0.14;
+      const r = faceWidth * 0.16;
+      const grad = targetCtx.createRadialGradient(bx, by, r * 0.1, bx, by, r);
+      grad.addColorStop(0, 'rgba(255, 105, 155, 0.65)');
+      grad.addColorStop(1, 'rgba(255, 105, 155, 0)');
+      targetCtx.fillStyle = grad;
+      targetCtx.beginPath();
+      targetCtx.arc(bx, by, r, 0, Math.PI * 2);
+      targetCtx.fill();
+    });
+  } else if (propType === 'crown') {
+    const cw = faceWidth * 0.62;
+    const ch = faceWidth * 0.36;
+    const baseY = cy - faceWidth * 0.52;
+    targetCtx.fillStyle = '#ffd166';
+    targetCtx.strokeStyle = '#f59e0b';
+    targetCtx.lineWidth = 4;
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx - cw / 2, baseY);
+    targetCtx.lineTo(cx - cw / 2, baseY - ch * 0.75);
+    targetCtx.lineTo(cx - cw / 4, baseY - ch * 0.35);
+    targetCtx.lineTo(cx, baseY - ch);
+    targetCtx.lineTo(cx + cw / 4, baseY - ch * 0.35);
+    targetCtx.lineTo(cx + cw / 2, baseY - ch * 0.75);
+    targetCtx.lineTo(cx + cw / 2, baseY);
+    targetCtx.closePath();
+    targetCtx.fill();
+    targetCtx.stroke();
+  } else if (propType === 'cat') {
+    const ny = cy + faceWidth * 0.08;
+    targetCtx.fillStyle = '#ff7eb3';
+    targetCtx.beginPath();
+    targetCtx.ellipse(cx, ny, faceWidth * 0.055, faceWidth * 0.038, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.strokeStyle = '#ffffff';
+    targetCtx.lineWidth = 4;
+    [-1, 1].forEach((dir) => {
+      [-0.18, 0, 0.18].forEach((tilt, idx) => {
+        targetCtx.beginPath();
+        targetCtx.moveTo(cx + dir * faceWidth * 0.16, ny + (idx - 1) * 10);
+        targetCtx.lineTo(cx + dir * faceWidth * 0.44, ny + (idx - 1) * 14 + tilt * 12);
+        targetCtx.stroke();
+      });
+    });
+  }
+  targetCtx.restore();
+}
+
+function drawArLayer(targetCtx, width, height) {
+  if (state.arProp === 'none') return;
+
+  if (state.latestLandmarks?.length) {
+    state.latestLandmarks.forEach((landmarks) => {
+      drawArPropOnContext(targetCtx, landmarks, width, height, state.arProp);
+    });
+  } else if (!arReady) {
+    drawFallbackArProp(targetCtx, width, height, state.arProp);
+  }
+}
+
 function arRenderLoop() {
   if (video.readyState >= 2) {
     if (arCanvas.width !== video.videoWidth || arCanvas.height !== video.videoHeight) {
@@ -105,21 +222,20 @@ function arRenderLoop() {
 
     if (faceLandmarker && state.arProp !== 'none' && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
-      const results = faceLandmarker.detectForVideo(video, performance.now());
-      state.latestLandmarks = results.faceLandmarks || [];
+      try {
+        const results = faceLandmarker.detectForVideo(video, performance.now());
+        state.latestLandmarks = results.faceLandmarks || [];
+      } catch (err) {
+        state.latestLandmarks = null;
+      }
     }
 
     arCtx.clearRect(0, 0, arCanvas.width, arCanvas.height);
-    if (state.arProp !== 'none' && state.latestLandmarks?.length) {
-      state.latestLandmarks.forEach((landmarks) => {
-        drawArPropOnContext(arCtx, landmarks, arCanvas.width, arCanvas.height, state.arProp);
-      });
-    }
+    drawArLayer(arCtx, arCanvas.width, arCanvas.height);
   }
   requestAnimationFrame(arRenderLoop);
 }
 
-// Draw Tracked Cute AR Props onto Any 2D Context (Live Overlay or Captured Photo)
 function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
   const leftTemple = landmarks[234];
   const rightTemple = landmarks[454];
@@ -150,19 +266,14 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
     const earW = faceWidth * 0.24;
     const earH = faceWidth * 0.72;
     const spread = faceWidth * 0.24;
-
     [-spread, spread].forEach((offsetX, idx) => {
       targetCtx.save();
       targetCtx.translate(offsetX, -earH * 0.55);
       targetCtx.rotate(idx === 0 ? -0.14 : 0.14);
-
-      // Outer white bunny ear
       targetCtx.fillStyle = '#ffffff';
       targetCtx.beginPath();
       targetCtx.ellipse(0, 0, earW, earH, 0, 0, Math.PI * 2);
       targetCtx.fill();
-
-      // Inner pastel pink ear
       targetCtx.fillStyle = '#ffb3d1';
       targetCtx.beginPath();
       targetCtx.ellipse(0, earH * 0.05, earW * 0.52, earH * 0.72, 0, 0, Math.PI * 2);
@@ -174,19 +285,14 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
     const ey = ((leftEye.y + rightEye.y) / 2) * height;
     targetCtx.translate(ex, ey);
     targetCtx.rotate(angle);
-
     const lensRadius = faceWidth * 0.22;
     const gap = faceWidth * 0.24;
-
-    // Bridge
     targetCtx.strokeStyle = '#ff4d94';
     targetCtx.lineWidth = Math.max(4, faceWidth * 0.03);
     targetCtx.beginPath();
     targetCtx.moveTo(-gap + lensRadius * 0.5, 0);
     targetCtx.lineTo(gap - lensRadius * 0.5, 0);
     targetCtx.stroke();
-
-    // Heart lenses
     [-gap, gap].forEach((ox) => {
       drawHeartShape(targetCtx, ox, -lensRadius * 0.45, lensRadius * 1.4, 'rgba(255, 77, 148, 0.55)', '#ffffff');
     });
@@ -195,7 +301,6 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
       const cx = cheek.x * width;
       const cy = cheek.y * height;
       const r = faceWidth * 0.16;
-
       const grad = targetCtx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
       grad.addColorStop(0, 'rgba(255, 105, 155, 0.65)');
       grad.addColorStop(1, 'rgba(255, 105, 155, 0)');
@@ -203,16 +308,6 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
       targetCtx.beginPath();
       targetCtx.arc(cx, cy, r, 0, Math.PI * 2);
       targetCtx.fill();
-
-      // Cute anime blush hash lines
-      targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-      targetCtx.lineWidth = Math.max(2, faceWidth * 0.012);
-      [-r * 0.25, 0, r * 0.25].forEach((dx) => {
-        targetCtx.beginPath();
-        targetCtx.moveTo(cx + dx - 4, cy + 6);
-        targetCtx.lineTo(cx + dx + 4, cy - 6);
-        targetCtx.stroke();
-      });
     });
   } else if (propType === 'crown') {
     targetCtx.translate(fx, fy);
@@ -220,7 +315,6 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
     const cw = faceWidth * 0.62;
     const ch = faceWidth * 0.36;
     const baseY = -faceWidth * 0.14;
-
     targetCtx.fillStyle = '#ffd166';
     targetCtx.strokeStyle = '#f59e0b';
     targetCtx.lineWidth = 3;
@@ -235,28 +329,15 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
     targetCtx.closePath();
     targetCtx.fill();
     targetCtx.stroke();
-
-    // Pink gems
-    targetCtx.fillStyle = '#ff65a3';
-    [-cw / 2, 0, cw / 2].forEach((gx, i) => {
-      const gy = i === 1 ? baseY - ch : baseY - ch * 0.75;
-      targetCtx.beginPath();
-      targetCtx.arc(gx, gy, faceWidth * 0.032, 0, Math.PI * 2);
-      targetCtx.fill();
-    });
   } else if (propType === 'cat') {
     const nx = noseTip.x * width;
     const ny = noseTip.y * height;
     targetCtx.translate(nx, ny);
     targetCtx.rotate(angle);
-
-    // Pink kitty nose
     targetCtx.fillStyle = '#ff7eb3';
     targetCtx.beginPath();
     targetCtx.ellipse(0, 0, faceWidth * 0.055, faceWidth * 0.038, 0, 0, Math.PI * 2);
     targetCtx.fill();
-
-    // Whiskers
     targetCtx.strokeStyle = '#ffffff';
     targetCtx.lineWidth = Math.max(2.5, faceWidth * 0.015);
     targetCtx.lineCap = 'round';
@@ -320,7 +401,16 @@ function setActiveThemeCard(themeKey) {
   });
 }
 
-// Booth Mode Presets
+// Wire UI immediately so clicks always respond
+document.getElementById('arPropPills')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.pill[data-ar]');
+  if (!btn) return;
+  state.arProp = btn.dataset.ar;
+  setActivePill('#arPropPills', 'ar', state.arProp);
+  arCtx.clearRect(0, 0, arCanvas.width, arCanvas.height);
+  drawArLayer(arCtx, arCanvas.width, arCanvas.height);
+});
+
 document.querySelectorAll('#modeBar .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.mode = btn.dataset.mode;
@@ -357,14 +447,6 @@ document.querySelectorAll('#modeBar .pill').forEach((btn) => {
   });
 });
 
-// AR Prop Selector
-document.querySelectorAll('#arPropPills .pill').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.arProp = btn.dataset.ar;
-    setActivePill('#arPropPills', 'ar', state.arProp);
-  });
-});
-
 function syncSliderInputs() {
   ['brightness', 'contrast', 'warmth', 'saturate'].forEach((id) => {
     document.getElementById(id).value = state[id];
@@ -374,7 +456,6 @@ function syncSliderInputs() {
   document.getElementById('val-vignette').textContent = `${state.vignette}%`;
 }
 
-// Lighting & Vignette Sliders
 ['brightness', 'contrast', 'warmth', 'saturate'].forEach((id) => {
   const input = document.getElementById(id);
   input.addEventListener('input', (e) => {
@@ -391,7 +472,6 @@ document.getElementById('vignetteRange').addEventListener('input', (e) => {
   renderPoster();
 });
 
-// Mirror Toggle
 const mirrorBtn = document.getElementById('mirrorBtn');
 mirrorBtn.addEventListener('click', () => {
   state.mirrored = !state.mirrored;
@@ -399,7 +479,6 @@ mirrorBtn.addEventListener('click', () => {
   updateLiveVideoFilter();
 });
 
-// Filter Pills
 document.querySelectorAll('#filterPills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.filter = btn.dataset.filter;
@@ -409,7 +488,6 @@ document.querySelectorAll('#filterPills .pill').forEach((btn) => {
   });
 });
 
-// Poster Layout Pills
 document.querySelectorAll('#layoutPills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.layout = btn.dataset.layout;
@@ -418,7 +496,6 @@ document.querySelectorAll('#layoutPills .pill').forEach((btn) => {
   });
 });
 
-// Theme Cards
 document.querySelectorAll('.poster-card').forEach((card) => {
   card.addEventListener('click', () => {
     state.theme = card.dataset.theme;
@@ -427,13 +504,11 @@ document.querySelectorAll('.poster-card').forEach((card) => {
   });
 });
 
-// Font Selector
 document.getElementById('posterFontSelect').addEventListener('change', (e) => {
   state.posterFont = e.target.value;
   renderPoster();
 });
 
-// Custom Poster Background Upload
 document.getElementById('posterBgInput').addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -455,7 +530,6 @@ document.getElementById('clearBgBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Headline & Subtitle Inputs
 document.getElementById('captionInput').addEventListener('input', (e) => {
   state.caption = e.target.value;
   renderPoster();
@@ -472,7 +546,6 @@ function getRequiredShotCount() {
   return 4;
 }
 
-// Capture Frame + Tracked AR Props into Slot
 function snapPhoto(targetSlot = null) {
   flashEl.classList.add('flash');
   setTimeout(() => flashEl.classList.remove('flash'), 140);
@@ -487,17 +560,10 @@ function snapPhoto(targetSlot = null) {
     tCtx.translate(tempCanvas.width, 0);
     tCtx.scale(-1, 1);
   }
-
   tCtx.filter = getFilterString();
   tCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
   tCtx.filter = 'none';
-
-  // Bake active AR prop onto the captured photo
-  if (state.arProp !== 'none' && state.latestLandmarks?.length) {
-    state.latestLandmarks.forEach((landmarks) => {
-      drawArPropOnContext(tCtx, landmarks, tempCanvas.width, tempCanvas.height, state.arProp);
-    });
-  }
+  drawArLayer(tCtx, tempCanvas.width, tempCanvas.height);
   tCtx.restore();
 
   if (state.vignette > 0) {
@@ -572,7 +638,6 @@ document.getElementById('retakeBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Surprise Me
 document.getElementById('surpriseBtn').addEventListener('click', () => {
   const themeKeys = Object.keys(themes);
   const layoutKeys = ['strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'];
@@ -593,7 +658,6 @@ document.getElementById('surpriseBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Stickers
 function addSticker(emoji) {
   state.stickers.push({
     emoji,
@@ -644,7 +708,6 @@ document.getElementById('clearStickersBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Pointer Dragging & Slot Retake
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -655,7 +718,6 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener('pointerdown', (e) => {
   const pt = getCanvasCoords(e);
-
   for (let i = state.stickers.length - 1; i >= 0; i--) {
     const s = state.stickers[i];
     if (Math.hypot(pt.x - s.x, pt.y - s.y) < s.size * 0.75) {
@@ -666,7 +728,6 @@ canvas.addEventListener('pointerdown', (e) => {
       return;
     }
   }
-
   state.selectedStickerIndex = -1;
   const slotIdx = state.slotRects.findIndex(
     (r) => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h
@@ -742,13 +803,11 @@ function renderPoster() {
     const footerH = 110;
     canvas.width = 360 + pad * 2;
     canvas.height = pad + (270 + gap) * 4 + footerH;
-
     paintBackground(t);
     const slots = [];
     for (let i = 0; i < 4; i++) slots.push({ x: pad, y: pad + i * (270 + gap), w: 360, h: 270 });
     state.slotRects = slots;
     slots.forEach((s, idx) => drawSlotContent(s, idx, t));
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
     ctx.font = `700 24px "${font}", sans-serif`;
@@ -762,7 +821,6 @@ function renderPoster() {
     const footerH = 110;
     canvas.width = pad * 2 + 320 * 2 + gap;
     canvas.height = pad + (240 + gap) * 2 + footerH;
-
     paintBackground(t);
     const slots = [];
     for (let r = 0; r < 2; r++) {
@@ -772,7 +830,6 @@ function renderPoster() {
     }
     state.slotRects = slots;
     slots.forEach((s, idx) => drawSlotContent(s, idx, t));
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
     ctx.font = `700 26px "${font}", sans-serif`;
@@ -784,38 +841,31 @@ function renderPoster() {
     canvas.width = 640;
     canvas.height = 860;
     paintBackground(t);
-
     const photoSlot = { x: 36, y: 140, w: 568, h: 610 };
     state.slotRects = [photoSlot];
     drawSlotContent(photoSlot, 0, t);
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
     ctx.font = `900 58px "${font}", serif`;
     ctx.fillText(titleText, canvas.width / 2, 92);
-
     ctx.fillStyle = t.sub;
     ctx.font = `700 15px "Space Mono", monospace`;
     ctx.fillText(subText, canvas.width / 2, 122);
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'left';
     ctx.font = `700 20px "${font}", sans-serif`;
     ctx.fillText('EXCLUSIVE STUDIO PORTRAIT', 40, 795);
     ctx.font = `600 14px Quicksand, sans-serif`;
     ctx.fillText(t.accent, 40, 822);
-
     drawBarcode(canvas.width - 140, 775, 100, 46, t.text);
   } else if (state.layout === 'polaroid') {
     canvas.width = 680;
     canvas.height = 860;
     paintBackground(t);
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
     ctx.font = `700 32px "${font}", sans-serif`;
     ctx.fillText(titleText, canvas.width / 2, 64);
-
     const centers = [
       { cx: 195, cy: 255, angle: -0.06 },
       { cx: 485, cy: 265, angle: 0.05 },
@@ -823,43 +873,29 @@ function renderPoster() {
       { cx: 485, cy: 565, angle: -0.05 }
     ];
     const slots = [];
-
     centers.forEach((item, idx) => {
       const cardW = 245;
       const cardH = 265;
       const photoW = 215;
       const photoH = 195;
-
       ctx.save();
       ctx.translate(item.cx, item.cy);
       ctx.rotate(item.angle);
-
       ctx.shadowColor = 'rgba(0,0,0,0.16)';
       ctx.shadowBlur = 14;
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
       ctx.shadowBlur = 0;
-
       const localSlot = { x: -photoW / 2, y: -cardH / 2 + 16, w: photoW, h: photoH };
       drawSlotContent(localSlot, idx, t);
-
       ctx.fillStyle = t.border;
       ctx.globalAlpha = 0.75;
       ctx.fillRect(-34, -cardH / 2 - 10, 68, 20);
       ctx.globalAlpha = 1;
-
       ctx.restore();
-
-      slots.push({
-        x: item.cx - photoW / 2,
-        y: item.cy - cardH / 2 + 16,
-        w: photoW,
-        h: photoH
-      });
+      slots.push({ x: item.cx - photoW / 2, y: item.cy - cardH / 2 + 16, w: photoW, h: photoH });
     });
-
     state.slotRects = slots;
-
     ctx.fillStyle = t.sub;
     ctx.textAlign = 'center';
     ctx.font = `700 18px Quicksand, sans-serif`;
@@ -869,21 +905,18 @@ function renderPoster() {
     canvas.width = 620;
     canvas.height = 840;
     paintBackground(t);
-
     ctx.fillStyle = t.border;
     ctx.fillRect(32, 32, canvas.width - 64, 96);
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.font = `700 32px "${font}", sans-serif`;
     ctx.fillText(titleText, canvas.width / 2, 88);
-
     const slots = [
       { x: 48, y: 152, w: 524, h: 245 },
       { x: 48, y: 415, w: 524, h: 245 }
     ];
     state.slotRects = slots;
     slots.forEach((s, idx) => drawSlotContent(s, idx, t));
-
     ctx.strokeStyle = t.border;
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 8]);
@@ -892,7 +925,6 @@ function renderPoster() {
     ctx.lineTo(canvas.width - 32, 686);
     ctx.stroke();
     ctx.setLineDash([]);
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'left';
     ctx.font = `700 16px "Space Mono", monospace`;
@@ -901,45 +933,36 @@ function renderPoster() {
     ctx.font = `600 14px Quicksand, sans-serif`;
     ctx.fillText(subText, 48, 758);
     ctx.fillText(t.accent, 48, 786);
-
     drawBarcode(canvas.width - 170, 712, 122, 68, t.text);
   } else if (state.layout === 'wanted') {
     canvas.width = 640;
     canvas.height = 840;
     paintBackground(t);
-
     ctx.strokeStyle = t.text;
     ctx.lineWidth = 5;
     ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
-
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
     ctx.font = `900 54px "${font}", serif`;
     ctx.fillText('WANTED', canvas.width / 2, 102);
-
     ctx.fillStyle = t.sub;
     ctx.font = `700 18px "Space Mono", monospace`;
     ctx.fillText('★ FOR BEING TOO CUTE ★', canvas.width / 2, 136);
-
     const photoSlot = { x: 64, y: 162, w: 512, h: 480 };
     state.slotRects = [photoSlot];
     drawSlotContent(photoSlot, 0, t);
-
     ctx.strokeStyle = t.text;
     ctx.lineWidth = 4;
     ctx.strokeRect(photoSlot.x, photoSlot.y, photoSlot.w, photoSlot.h);
-
     ctx.fillStyle = t.text;
     ctx.font = `700 32px "${font}", sans-serif`;
     ctx.fillText(titleText, canvas.width / 2, 706);
-
     ctx.fillStyle = t.sub;
     ctx.font = `700 18px "Space Mono", monospace`;
     ctx.fillText(subText, canvas.width / 2, 746);
     ctx.fillText(t.accent, canvas.width / 2, 782);
   }
 
-  // Draw Stickers on top of any poster layout
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   state.stickers.forEach((s, idx) => {
@@ -948,7 +971,6 @@ function renderPoster() {
     ctx.rotate((s.rotation * Math.PI) / 180);
     ctx.font = `${s.size}px serif`;
     ctx.fillText(s.emoji, 0, 0);
-
     if (idx === state.selectedStickerIndex) {
       ctx.strokeStyle = '#ff7eb3';
       ctx.lineWidth = 3;
@@ -966,13 +988,11 @@ function paintBackground(t) {
     ctx.fillStyle = t.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-
   ctx.strokeStyle = t.border;
   ctx.lineWidth = 6;
   ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
 }
 
-// Download HD PNG
 document.getElementById('downloadBtn').addEventListener('click', () => {
   const link = document.createElement('a');
   link.download = `mochi-poster-${Date.now()}.png`;
@@ -980,7 +1000,6 @@ document.getElementById('downloadBtn').addEventListener('click', () => {
   link.click();
 });
 
-// QR Sharing
 const qrModal = document.getElementById('qrModal');
 const qrContainer = document.getElementById('qrcode');
 const qrStatus = document.getElementById('qrStatus');
@@ -1051,7 +1070,6 @@ document.getElementById('uploadPhotoBtn').addEventListener('click', async () => 
       if (!res.ok || !json.data?.url) throw new Error(json.error?.message || 'ImgBB upload failed.');
       imageUrl = json.data.url;
     }
-
     renderQrCode(imageUrl);
     qrStatus.textContent = 'Uploaded! Scan the QR code to download your poster.';
   } catch (err) {
@@ -1064,8 +1082,8 @@ document.getElementById('closeQrBtn').addEventListener('click', () => {
 });
 
 // Boot
-initFaceTracker();
-initCamera();
 syncSliderInputs();
 updateLiveVideoFilter();
 renderPoster();
+initCamera();
+initFaceTracker();
