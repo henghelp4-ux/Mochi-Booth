@@ -164,6 +164,16 @@ video.mirrored,
   pointer-events: none;
 }
 
+.filter-tint-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--filter-tint, transparent);
+  mix-blend-mode: var(--filter-blend, soft-light);
+  opacity: var(--filter-tint-opacity, 0);
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
 .vignette-overlay {
   position: absolute;
   inset: 0;
@@ -556,18 +566,6 @@ canvas#posterCanvas:active {
   font-size: 0.9rem;
   color: var(--text-muted);
   margin-top: 6px;
-}
-
-.upload-config {
-  margin-top: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.upload-select {
-  width: 100%;
-  border-radius: 15px;
 }
 
 .share-link {

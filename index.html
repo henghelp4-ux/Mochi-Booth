@@ -27,6 +27,7 @@
       <div class="camera-wrapper">
         <video id="video" autoplay playsinline></video>
         <canvas id="arCanvas" class="ar-overlay"></canvas>
+        <div id="filterTint" class="filter-tint-overlay"></div>
         <div id="vignette" class="vignette-overlay"></div>
         <div id="countdown" class="countdown-overlay">3</div>
         <div id="flash" class="flash-overlay"></div>
@@ -90,9 +91,16 @@
         <div class="section-title">🌸 Aesthetic Filters</div>
         <div class="pill-grid" id="filterPills">
           <button class="pill active" data-filter="none">✨ Natural Glow</button>
+          <button class="pill" data-filter="sakura">🌸 Sakura Film</button>
           <button class="pill" data-filter="peach">🍑 Peach Milk</button>
+          <button class="pill" data-filter="honey">🍯 Honey Butter</button>
+          <button class="pill" data-filter="matcha">🍵 Matcha Latte</button>
           <button class="pill" data-filter="lavender">🦄 Dreamy Lavender</button>
+          <button class="pill" data-filter="seoul">🌇 Seoul Sunset</button>
+          <button class="pill" data-filter="y2k">💿 Y2K Gloss</button>
+          <button class="pill" data-filter="cyber">🩵 Pastel Cyber</button>
           <button class="pill" data-filter="vintage">🎞️ Retro 1998</button>
+          <button class="pill" data-filter="cinema">🎬 35mm Cinema</button>
           <button class="pill" data-filter="bw">🖤 Seoul Noir B&amp;W</button>
         </div>
       </div>
@@ -194,7 +202,7 @@
       <!-- Export & QR -->
       <div class="capture-controls export-controls">
         <button id="downloadBtn" class="btn btn-primary">⬇️ Download HD Poster</button>
-        <button id="qrBtn" class="btn btn-secondary">📱 Upload &amp; QR Share</button>
+        <button id="qrBtn" class="btn btn-secondary">📱 QR Code</button>
       </div>
     </section>
   </main>
@@ -204,19 +212,8 @@
     <div class="modal-box">
       <h3>📱 Share Poster via QR Code</h3>
       <p id="qrStatus" class="modal-note">
-        Ready to upload your poster or share the booth link.
+        Scan this QR code to open Mochi Booth on your phone.
       </p>
-
-      <div class="upload-config">
-        <select id="uploadProvider" class="cute-select upload-select">
-          <option value="none">Link Only (No Upload)</option>
-          <option value="cloudinary">Cloudinary (Unsigned Preset)</option>
-          <option value="imgbb">ImgBB (API Key)</option>
-        </select>
-        <input type="text" id="uploadEndpoint" class="text-input" placeholder="Cloudinary cloud name (e.g. demo)">
-        <input type="text" id="uploadKey" class="text-input" placeholder="Unsigned preset or ImgBB API key">
-        <button id="uploadPhotoBtn" class="btn btn-secondary btn-full">☁️ Upload Poster &amp; Generate QR</button>
-      </div>
 
       <div id="qrcode"></div>
       <a id="shareUrlLink" class="share-link" target="_blank" rel="noopener"></a>

@@ -6,6 +6,7 @@ const canvas = document.getElementById('posterCanvas');
 const ctx = canvas.getContext('2d');
 const countdownEl = document.getElementById('countdown');
 const flashEl = document.getElementById('flash');
+const filterTintEl = document.getElementById('filterTint');
 const vignetteEl = document.getElementById('vignette');
 const stageHint = document.getElementById('stageHint');
 
@@ -41,6 +42,21 @@ const themes = {
   y2k:        { bg: '#e0f2fe', border: '#0284c7', text: '#0c4a6e', sub: '#ec4899', accent: '🦋 💿 ⚡' },
   midnight:   { bg: '#1e1b4b', border: '#818cf8', text: '#f8fafc', sub: '#c7d2fe', accent: '🌙 ⭐ 🪐' },
   minimal:    { bg: '#ffffff', border: '#18181b', text: '#18181b', sub: '#52525b', accent: 'ISSUE NO. 01 • ARCHIVE' }
+};
+
+const filterPresets = {
+  none:     { css: '', tint: 'transparent', blend: 'soft-light', opacity: 0 },
+  sakura:   { css: 'contrast(96%) brightness(108%) saturate(118%)', tint: 'linear-gradient(160deg, rgba(255,143,196,0.34), rgba(255,228,242,0.12))', blend: 'screen', opacity: 0.72 },
+  peach:    { css: 'hue-rotate(-10deg) brightness(106%) saturate(114%)', tint: 'rgba(255, 178, 138, 0.28)', blend: 'soft-light', opacity: 0.7 },
+  honey:    { css: 'sepia(22%) contrast(104%) brightness(105%) saturate(122%)', tint: 'radial-gradient(circle at 30% 20%, rgba(255,225,130,0.35), rgba(217,119,6,0.14))', blend: 'soft-light', opacity: 0.75 },
+  matcha:   { css: 'hue-rotate(24deg) brightness(103%) contrast(98%) saturate(108%)', tint: 'rgba(167, 243, 208, 0.24)', blend: 'soft-light', opacity: 0.65 },
+  lavender: { css: 'hue-rotate(18deg) saturate(118%) brightness(104%)', tint: 'linear-gradient(145deg, rgba(192,132,252,0.26), rgba(244,114,182,0.16))', blend: 'screen', opacity: 0.68 },
+  seoul:    { css: 'contrast(108%) saturate(125%) sepia(14%)', tint: 'linear-gradient(180deg, rgba(251,113,133,0.28), rgba(251,191,36,0.22) 60%, rgba(129,140,248,0.18))', blend: 'overlay', opacity: 0.72 },
+  y2k:      { css: 'contrast(112%) saturate(135%) brightness(106%)', tint: 'linear-gradient(135deg, rgba(56,189,248,0.24), rgba(244,114,182,0.24))', blend: 'screen', opacity: 0.65 },
+  cyber:    { css: 'hue-rotate(-18deg) contrast(109%) saturate(128%)', tint: 'linear-gradient(180deg, rgba(34,211,238,0.22), rgba(168,85,247,0.22))', blend: 'screen', opacity: 0.62 },
+  vintage:  { css: 'sepia(38%) contrast(92%) brightness(96%) saturate(90%)', tint: 'rgba(120, 82, 54, 0.22)', blend: 'multiply', opacity: 0.65 },
+  cinema:   { css: 'contrast(114%) saturate(92%) brightness(98%)', tint: 'linear-gradient(180deg, rgba(15,23,42,0.16), rgba(245,158,11,0.12))', blend: 'soft-light', opacity: 0.75 },
+  bw:       { css: 'grayscale(100%) contrast(124%) brightness(102%)', tint: 'rgba(24, 24, 27, 0.14)', blend: 'multiply', opacity: 0.5 }
 };
 
 let faceLandmarker = null;
@@ -299,18 +315,23 @@ function drawHeartShape(c, x, y, size, fill, stroke) {
 }
 
 function getFilterString() {
-  let base = `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturate}%) sepia(${state.warmth}%)`;
-  if (state.filter === 'peach') base += ' hue-rotate(-10deg) brightness(106%)';
-  if (state.filter === 'lavender') base += ' hue-rotate(18deg) saturate(115%)';
-  if (state.filter === 'vintage') base += ' sepia(35%) contrast(92%) brightness(96%)';
-  if (state.filter === 'bw') base += ' grayscale(100%) contrast(120%)';
-  return base;
+  const preset = filterPresets[state.filter] || filterPresets.none;
+  const base = `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturate}%) sepia(${state.warmth}%)`;
+  return preset.css ? `${base} ${preset.css}` : base;
 }
 
 function updateLiveVideoFilter() {
+  const preset = filterPresets[state.filter] || filterPresets.none;
   video.style.filter = getFilterString();
   video.classList.toggle('mirrored', state.mirrored);
   arCanvas.classList.toggle('mirrored', state.mirrored);
+
+  if (filterTintEl) {
+    filterTintEl.style.setProperty('--filter-tint', preset.tint);
+    filterTintEl.style.setProperty('--filter-blend', preset.blend);
+    filterTintEl.style.setProperty('--filter-tint-opacity', String(preset.opacity));
+  }
+
   vignetteEl.style.setProperty('--vignette-opacity', (state.vignette / 100).toFixed(2));
 }
 
@@ -490,6 +511,23 @@ function snapPhoto(targetSlot = null) {
   drawArLayer(tCtx, tempCanvas.width, tempCanvas.height);
   tCtx.restore();
 
+  const preset = filterPresets[state.filter] || filterPresets.none;
+  if (preset.opacity > 0 && preset.tint !== 'transparent') {
+    tCtx.save();
+    tCtx.globalAlpha = preset.opacity;
+    tCtx.globalCompositeOperation = preset.blend;
+    if (preset.tint.startsWith('linear-gradient') || preset.tint.startsWith('radial-gradient')) {
+      const grad = tCtx.createLinearGradient(0, 0, tempCanvas.width, tempCanvas.height);
+      grad.addColorStop(0, 'rgba(255, 143, 196, 0.35)');
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0.25)');
+      tCtx.fillStyle = grad;
+    } else {
+      tCtx.fillStyle = preset.tint;
+    }
+    tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+    tCtx.restore();
+  }
+
   if (state.vignette > 0) {
     const grad = tCtx.createRadialGradient(
       tempCanvas.width / 2,
@@ -565,7 +603,7 @@ document.getElementById('retakeBtn').addEventListener('click', () => {
 document.getElementById('surpriseBtn').addEventListener('click', () => {
   const themeKeys = Object.keys(themes);
   const layoutKeys = ['strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'];
-  const filterKeys = ['none', 'peach', 'lavender', 'vintage', 'bw'];
+  const filterKeys = Object.keys(filterPresets);
   const arKeys = ['none', 'glasses', 'blush', 'crown'];
 
   state.theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
@@ -943,62 +981,12 @@ function renderQrCode(url) {
 }
 
 document.getElementById('qrBtn').addEventListener('click', () => {
-  const fallbackUrl = window.location.href.startsWith('http')
+  const shareUrl = window.location.href.startsWith('http')
     ? window.location.href
     : 'https://github.com';
-  qrStatus.textContent = 'Showing booth link. Upload below to encode your poster into the QR.';
-  renderQrCode(fallbackUrl);
+  qrStatus.textContent = 'Scan this QR code to open Mochi Booth on your phone.';
+  renderQrCode(shareUrl);
   qrModal.classList.add('open');
-});
-
-document.getElementById('uploadPhotoBtn').addEventListener('click', async () => {
-  const provider = document.getElementById('uploadProvider').value;
-  const endpoint = document.getElementById('uploadEndpoint').value.trim();
-  const key = document.getElementById('uploadKey').value.trim();
-
-  if (provider === 'none') {
-    const fallbackUrl = window.location.href.startsWith('http')
-      ? window.location.href
-      : 'https://github.com';
-    renderQrCode(fallbackUrl);
-    return;
-  }
-
-  const dataUrl = canvas.toDataURL('image/png', 1.0);
-  qrStatus.textContent = 'Uploading poster...';
-
-  try {
-    let imageUrl = '';
-    if (provider === 'cloudinary') {
-      if (!endpoint || !key) throw new Error('Enter Cloudinary cloud name and unsigned preset.');
-      const form = new FormData();
-      form.append('file', dataUrl);
-      form.append('upload_preset', key);
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(endpoint)}/image/upload`, {
-        method: 'POST',
-        body: form
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error?.message || 'Cloudinary upload failed.');
-      imageUrl = json.secure_url;
-    } else if (provider === 'imgbb') {
-      if (!key) throw new Error('Enter an ImgBB API key.');
-      const base64 = dataUrl.split(',')[1];
-      const form = new FormData();
-      form.append('image', base64);
-      const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(key)}`, {
-        method: 'POST',
-        body: form
-      });
-      const json = await res.json();
-      if (!res.ok || !json.data?.url) throw new Error(json.error?.message || 'ImgBB upload failed.');
-      imageUrl = json.data.url;
-    }
-    renderQrCode(imageUrl);
-    qrStatus.textContent = 'Uploaded! Scan the QR code to download your poster.';
-  } catch (err) {
-    qrStatus.textContent = err.message;
-  }
 });
 
 document.getElementById('closeQrBtn').addEventListener('click', () => {
