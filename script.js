@@ -1,4 +1,9 @@
+import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+
 const video = document.getElementById('video');
+const arCanvas = document.getElementById('arCanvas');
+const arCtx = arCanvas.getContext('2d');
+const arBadge = document.getElementById('arBadge');
 const canvas = document.getElementById('posterCanvas');
 const ctx = canvas.getContext('2d');
 const countdownEl = document.getElementById('countdown');
@@ -7,13 +12,15 @@ const vignetteEl = document.getElementById('vignette');
 const stageHint = document.getElementById('stageHint');
 
 const state = {
-  mode: 'classic', // 'classic', 'poster', 'cute'
+  mode: 'classic',
   photos: [],
-  layout: 'strip4', // 'strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'
+  layout: 'strip4',
   theme: 'strawberry',
   posterFont: 'Fredoka',
   customBg: null,
   filter: 'none',
+  arProp: 'none', // 'none', 'bunny', 'glasses', 'blush', 'crown', 'cat'
+  latestLandmarks: null,
   mirrored: true,
   isCapturing: false,
   brightness: 105,
@@ -38,8 +45,33 @@ const themes = {
   minimal:    { bg: '#ffffff', border: '#18181b', text: '#18181b', sub: '#52525b', accent: 'ISSUE NO. 01 • ARCHIVE' }
 };
 
+let faceLandmarker = null;
+let lastVideoTime = -1;
+
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Initialize MediaPipe Face Landmarker
+async function initFaceTracker() {
+  try {
+    const vision = await FilesetResolver.forVisionTasks(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+    );
+    faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+        delegate: 'GPU'
+      },
+      runningMode: 'VIDEO',
+      numFaces: 2
+    });
+    arBadge.textContent = '✨ AR Face Tracking Ready';
+  } catch (err) {
+    console.warn('AR Face Tracker failed to load:', err);
+    arBadge.textContent = '📷 Camera Ready (AR offline)';
+  }
 }
 
 async function initCamera() {
@@ -53,9 +85,211 @@ async function initCamera() {
       audio: false
     });
     video.srcObject = stream;
+    video.onloadedmetadata = () => {
+      arCanvas.width = video.videoWidth || 1280;
+      arCanvas.height = video.videoHeight || 960;
+      requestAnimationFrame(arRenderLoop);
+    };
   } catch (err) {
     stageHint.textContent = 'Camera blocked. Allow webcam access to capture photos.';
   }
+}
+
+// Real-Time AR Tracking Loop
+function arRenderLoop() {
+  if (video.readyState >= 2) {
+    if (arCanvas.width !== video.videoWidth || arCanvas.height !== video.videoHeight) {
+      arCanvas.width = video.videoWidth;
+      arCanvas.height = video.videoHeight;
+    }
+
+    if (faceLandmarker && state.arProp !== 'none' && video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      const results = faceLandmarker.detectForVideo(video, performance.now());
+      state.latestLandmarks = results.faceLandmarks || [];
+    }
+
+    arCtx.clearRect(0, 0, arCanvas.width, arCanvas.height);
+    if (state.arProp !== 'none' && state.latestLandmarks?.length) {
+      state.latestLandmarks.forEach((landmarks) => {
+        drawArPropOnContext(arCtx, landmarks, arCanvas.width, arCanvas.height, state.arProp);
+      });
+    }
+  }
+  requestAnimationFrame(arRenderLoop);
+}
+
+// Draw Tracked Cute AR Props onto Any 2D Context (Live Overlay or Captured Photo)
+function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
+  const leftTemple = landmarks[234];
+  const rightTemple = landmarks[454];
+  const forehead = landmarks[10];
+  const noseTip = landmarks[1];
+  const leftEye = landmarks[33];
+  const rightEye = landmarks[263];
+  const leftCheek = landmarks[116];
+  const rightCheek = landmarks[345];
+
+  if (!leftTemple || !rightTemple || !forehead || !noseTip) return;
+
+  const lx = leftTemple.x * width;
+  const ly = leftTemple.y * height;
+  const rx = rightTemple.x * width;
+  const ry = rightTemple.y * height;
+
+  const faceWidth = Math.hypot(rx - lx, ry - ly);
+  const angle = Math.atan2(ry - ly, rx - lx);
+  const fx = forehead.x * width;
+  const fy = forehead.y * height;
+
+  targetCtx.save();
+
+  if (propType === 'bunny') {
+    targetCtx.translate(fx, fy);
+    targetCtx.rotate(angle);
+    const earW = faceWidth * 0.24;
+    const earH = faceWidth * 0.72;
+    const spread = faceWidth * 0.24;
+
+    [-spread, spread].forEach((offsetX, idx) => {
+      targetCtx.save();
+      targetCtx.translate(offsetX, -earH * 0.55);
+      targetCtx.rotate(idx === 0 ? -0.14 : 0.14);
+
+      // Outer white bunny ear
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, 0, earW, earH, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Inner pastel pink ear
+      targetCtx.fillStyle = '#ffb3d1';
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, earH * 0.05, earW * 0.52, earH * 0.72, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+    });
+  } else if (propType === 'glasses') {
+    const ex = ((leftEye.x + rightEye.x) / 2) * width;
+    const ey = ((leftEye.y + rightEye.y) / 2) * height;
+    targetCtx.translate(ex, ey);
+    targetCtx.rotate(angle);
+
+    const lensRadius = faceWidth * 0.22;
+    const gap = faceWidth * 0.24;
+
+    // Bridge
+    targetCtx.strokeStyle = '#ff4d94';
+    targetCtx.lineWidth = Math.max(4, faceWidth * 0.03);
+    targetCtx.beginPath();
+    targetCtx.moveTo(-gap + lensRadius * 0.5, 0);
+    targetCtx.lineTo(gap - lensRadius * 0.5, 0);
+    targetCtx.stroke();
+
+    // Heart lenses
+    [-gap, gap].forEach((ox) => {
+      drawHeartShape(targetCtx, ox, -lensRadius * 0.45, lensRadius * 1.4, 'rgba(255, 77, 148, 0.55)', '#ffffff');
+    });
+  } else if (propType === 'blush') {
+    [leftCheek, rightCheek].forEach((cheek) => {
+      const cx = cheek.x * width;
+      const cy = cheek.y * height;
+      const r = faceWidth * 0.16;
+
+      const grad = targetCtx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, 'rgba(255, 105, 155, 0.65)');
+      grad.addColorStop(1, 'rgba(255, 105, 155, 0)');
+      targetCtx.fillStyle = grad;
+      targetCtx.beginPath();
+      targetCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Cute anime blush hash lines
+      targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      targetCtx.lineWidth = Math.max(2, faceWidth * 0.012);
+      [-r * 0.25, 0, r * 0.25].forEach((dx) => {
+        targetCtx.beginPath();
+        targetCtx.moveTo(cx + dx - 4, cy + 6);
+        targetCtx.lineTo(cx + dx + 4, cy - 6);
+        targetCtx.stroke();
+      });
+    });
+  } else if (propType === 'crown') {
+    targetCtx.translate(fx, fy);
+    targetCtx.rotate(angle);
+    const cw = faceWidth * 0.62;
+    const ch = faceWidth * 0.36;
+    const baseY = -faceWidth * 0.14;
+
+    targetCtx.fillStyle = '#ffd166';
+    targetCtx.strokeStyle = '#f59e0b';
+    targetCtx.lineWidth = 3;
+    targetCtx.beginPath();
+    targetCtx.moveTo(-cw / 2, baseY);
+    targetCtx.lineTo(-cw / 2, baseY - ch * 0.75);
+    targetCtx.lineTo(-cw / 4, baseY - ch * 0.35);
+    targetCtx.lineTo(0, baseY - ch);
+    targetCtx.lineTo(cw / 4, baseY - ch * 0.35);
+    targetCtx.lineTo(cw / 2, baseY - ch * 0.75);
+    targetCtx.lineTo(cw / 2, baseY);
+    targetCtx.closePath();
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // Pink gems
+    targetCtx.fillStyle = '#ff65a3';
+    [-cw / 2, 0, cw / 2].forEach((gx, i) => {
+      const gy = i === 1 ? baseY - ch : baseY - ch * 0.75;
+      targetCtx.beginPath();
+      targetCtx.arc(gx, gy, faceWidth * 0.032, 0, Math.PI * 2);
+      targetCtx.fill();
+    });
+  } else if (propType === 'cat') {
+    const nx = noseTip.x * width;
+    const ny = noseTip.y * height;
+    targetCtx.translate(nx, ny);
+    targetCtx.rotate(angle);
+
+    // Pink kitty nose
+    targetCtx.fillStyle = '#ff7eb3';
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, 0, faceWidth * 0.055, faceWidth * 0.038, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Whiskers
+    targetCtx.strokeStyle = '#ffffff';
+    targetCtx.lineWidth = Math.max(2.5, faceWidth * 0.015);
+    targetCtx.lineCap = 'round';
+    [-1, 1].forEach((dir) => {
+      [-0.18, 0, 0.18].forEach((tilt, idx) => {
+        targetCtx.beginPath();
+        targetCtx.moveTo(dir * faceWidth * 0.16, (idx - 1) * faceWidth * 0.045);
+        targetCtx.lineTo(dir * faceWidth * 0.44, (idx - 1) * faceWidth * 0.075 + tilt * 12);
+        targetCtx.stroke();
+      });
+    });
+  }
+
+  targetCtx.restore();
+}
+
+function drawHeartShape(c, x, y, size, fill, stroke) {
+  c.save();
+  c.translate(x, y);
+  c.beginPath();
+  const topCurveHeight = size * 0.3;
+  c.moveTo(0, topCurveHeight);
+  c.bezierCurveTo(0, 0, -size / 2, 0, -size / 2, topCurveHeight);
+  c.bezierCurveTo(-size / 2, (size + topCurveHeight) / 2, 0, (size + topCurveHeight) / 1.35, 0, size);
+  c.bezierCurveTo(0, (size + topCurveHeight) / 1.35, size / 2, (size + topCurveHeight) / 2, size / 2, topCurveHeight);
+  c.bezierCurveTo(size / 2, 0, 0, 0, 0, topCurveHeight);
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  c.strokeStyle = stroke;
+  c.lineWidth = 3;
+  c.stroke();
+  c.restore();
 }
 
 function getFilterString() {
@@ -70,6 +304,7 @@ function getFilterString() {
 function updateLiveVideoFilter() {
   video.style.filter = getFilterString();
   video.classList.toggle('mirrored', state.mirrored);
+  arCanvas.classList.toggle('mirrored', state.mirrored);
   vignetteEl.style.setProperty('--vignette-opacity', (state.vignette / 100).toFixed(2));
 }
 
@@ -106,11 +341,9 @@ document.querySelectorAll('#modeBar .pill').forEach((btn) => {
       state.layout = 'polaroid';
       state.theme = 'strawberry';
       state.posterFont = 'Fredoka';
+      state.arProp = 'bunny';
       state.saturate = 122;
-      if (state.stickers.length === 0) {
-        addSticker('🎀');
-        addSticker('💖');
-      }
+      setActivePill('#arPropPills', 'ar', 'bunny');
     }
 
     document.getElementById('posterFontSelect').value = state.posterFont;
@@ -121,6 +354,14 @@ document.querySelectorAll('#modeBar .pill').forEach((btn) => {
     setActiveThemeCard(state.theme);
     updateLiveVideoFilter();
     renderPoster();
+  });
+});
+
+// AR Prop Selector
+document.querySelectorAll('#arPropPills .pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.arProp = btn.dataset.ar;
+    setActivePill('#arPropPills', 'ar', state.arProp);
   });
 });
 
@@ -228,10 +469,10 @@ document.getElementById('subtitleInput').addEventListener('input', (e) => {
 function getRequiredShotCount() {
   if (state.layout === 'magazine' || state.layout === 'wanted') return 1;
   if (state.layout === 'ticket') return 2;
-  return 4; // strip4, grid4, polaroid
+  return 4;
 }
 
-// Capture Frame into Slot
+// Capture Frame + Tracked AR Props into Slot
 function snapPhoto(targetSlot = null) {
   flashEl.classList.add('flash');
   setTimeout(() => flashEl.classList.remove('flash'), 140);
@@ -241,12 +482,23 @@ function snapPhoto(targetSlot = null) {
   tempCanvas.height = video.videoHeight || 600;
   const tCtx = tempCanvas.getContext('2d');
 
-  tCtx.filter = getFilterString();
+  tCtx.save();
   if (state.mirrored) {
     tCtx.translate(tempCanvas.width, 0);
     tCtx.scale(-1, 1);
   }
+
+  tCtx.filter = getFilterString();
   tCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+  tCtx.filter = 'none';
+
+  // Bake active AR prop onto the captured photo
+  if (state.arProp !== 'none' && state.latestLandmarks?.length) {
+    state.latestLandmarks.forEach((landmarks) => {
+      drawArPropOnContext(tCtx, landmarks, tempCanvas.width, tempCanvas.height, state.arProp);
+    });
+  }
+  tCtx.restore();
 
   if (state.vignette > 0) {
     const grad = tCtx.createRadialGradient(
@@ -325,15 +577,18 @@ document.getElementById('surpriseBtn').addEventListener('click', () => {
   const themeKeys = Object.keys(themes);
   const layoutKeys = ['strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'];
   const filterKeys = ['none', 'peach', 'lavender', 'vintage', 'bw'];
+  const arKeys = ['none', 'bunny', 'glasses', 'blush', 'crown', 'cat'];
 
   state.theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
   state.layout = layoutKeys[Math.floor(Math.random() * layoutKeys.length)];
   state.filter = filterKeys[Math.floor(Math.random() * filterKeys.length)];
+  state.arProp = arKeys[Math.floor(Math.random() * arKeys.length)];
   state.customBg = null;
 
   setActiveThemeCard(state.theme);
   setActivePill('#layoutPills', 'layout', state.layout);
   setActivePill('#filterPills', 'filter', state.filter);
+  setActivePill('#arPropPills', 'ar', state.arProp);
   updateLiveVideoFilter();
   renderPoster();
 });
@@ -534,7 +789,6 @@ function renderPoster() {
     state.slotRects = [photoSlot];
     drawSlotContent(photoSlot, 0, t);
 
-    // Magazine Masthead
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
     ctx.font = `900 58px "${font}", serif`;
@@ -544,7 +798,6 @@ function renderPoster() {
     ctx.font = `700 15px "Space Mono", monospace`;
     ctx.fillText(subText, canvas.width / 2, 122);
 
-    // Editorial Cover Lines
     ctx.fillStyle = t.text;
     ctx.textAlign = 'left';
     ctx.font = `700 20px "${font}", sans-serif`;
@@ -590,7 +843,6 @@ function renderPoster() {
       const localSlot = { x: -photoW / 2, y: -cardH / 2 + 16, w: photoW, h: photoH };
       drawSlotContent(localSlot, idx, t);
 
-      // Cute washi tape strip at top
       ctx.fillStyle = t.border;
       ctx.globalAlpha = 0.75;
       ctx.fillRect(-34, -cardH / 2 - 10, 68, 20);
@@ -618,7 +870,6 @@ function renderPoster() {
     canvas.height = 840;
     paintBackground(t);
 
-    // Ticket Header Banner
     ctx.fillStyle = t.border;
     ctx.fillRect(32, 32, canvas.width - 64, 96);
     ctx.fillStyle = '#ffffff';
@@ -633,7 +884,6 @@ function renderPoster() {
     state.slotRects = slots;
     slots.forEach((s, idx) => drawSlotContent(s, idx, t));
 
-    // Perforated Tear Line
     ctx.strokeStyle = t.border;
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 8]);
@@ -658,7 +908,6 @@ function renderPoster() {
     canvas.height = 840;
     paintBackground(t);
 
-    // Double Western/Retro Poster Frame
     ctx.strokeStyle = t.text;
     ctx.lineWidth = 5;
     ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
@@ -815,6 +1064,7 @@ document.getElementById('closeQrBtn').addEventListener('click', () => {
 });
 
 // Boot
+initFaceTracker();
 initCamera();
 syncSliderInputs();
 updateLiveVideoFilter();

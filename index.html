@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mochi Booth ✨ Cute Korean-Style Photobooth & Poster Studio</title>
+  <title>Mochi Booth ✨ Cute Korean-Style Photobooth & AR Studio</title>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Quicksand:wght@500;600;700&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-  <script src="script.js" defer></script>
+  <script type="module" src="script.js"></script>
 </head>
 <body>
 
   <header>
     <h1>✨ Mochi Booth ✨</h1>
-    <p>Korean-Style Photobooth • Custom Poster Studio • Beauty Lighting</p>
+    <p>Korean-Style Photobooth • Live AR Face Props • Poster Studio</p>
     <div class="mode-bar" id="modeBar">
       <button class="pill active" data-mode="classic">🎞️ Classic Strip</button>
       <button class="pill" data-mode="poster">📰 Poster Studio</button>
-      <button class="pill" data-mode="cute">🎀 Cute Booth</button>
+      <button class="pill" data-mode="cute">🎀 Cute AR Booth</button>
     </div>
   </header>
 
@@ -26,9 +26,11 @@
     <section class="panel">
       <div class="camera-wrapper">
         <video id="video" autoplay playsinline></video>
+        <canvas id="arCanvas" class="ar-overlay"></canvas>
         <div id="vignette" class="vignette-overlay"></div>
         <div id="countdown" class="countdown-overlay">3</div>
         <div id="flash" class="flash-overlay"></div>
+        <div id="arBadge" class="ar-badge">✨ Loading AR Face Tracker...</div>
       </div>
 
       <div class="capture-controls">
@@ -43,6 +45,19 @@
         <button id="mirrorBtn" class="btn btn-outline">🪞 Mirror: On</button>
         <button id="retakeBtn" class="btn btn-outline">🔄 Retake All</button>
         <button id="surpriseBtn" class="btn btn-surprise">🎲 Surprise Me</button>
+      </div>
+
+      <!-- Live Face-Tracking AR Props -->
+      <div class="control-group">
+        <div class="section-title">🐰 Live Face-Tracking AR Props</div>
+        <div class="pill-grid" id="arPropPills">
+          <button class="pill active" data-ar="none">🚫 None</button>
+          <button class="pill" data-ar="bunny">🐰 Bunny Ears</button>
+          <button class="pill" data-ar="glasses">🕶️ Heart Glasses</button>
+          <button class="pill" data-ar="blush">🌸 Anime Blush</button>
+          <button class="pill" data-ar="crown">👑 Cute Crown</button>
+          <button class="pill" data-ar="cat">🐱 Kitty Whiskers</button>
+        </div>
       </div>
 
       <!-- Beauty Lighting Sliders -->
