@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mochi Booth ✨ Cute Korean-Style Photobooth</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <title>Mochi Booth ✨ Cute Korean-Style Photobooth & Poster Studio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Quicksand:wght@500;600;700&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="script.js" defer></script>
@@ -13,10 +13,10 @@
 
   <header>
     <h1>✨ Mochi Booth ✨</h1>
-    <p>Pastel Korean-Style Photobooth • Live Poster Selector • Beauty Lighting</p>
+    <p>Korean-Style Photobooth • Custom Poster Studio • Beauty Lighting</p>
     <div class="mode-bar" id="modeBar">
-      <button class="pill active" data-mode="classic">🎞️ Classic Booth</button>
-      <button class="pill" data-mode="studio">💡 Studio Mode</button>
+      <button class="pill active" data-mode="classic">🎞️ Classic Strip</button>
+      <button class="pill" data-mode="poster">📰 Poster Studio</button>
       <button class="pill" data-mode="cute">🎀 Cute Booth</button>
     </div>
   </header>
@@ -90,19 +90,22 @@
       <div class="section-title">🖼️ Live Poster Preview</div>
       <div class="preview-stage">
         <canvas id="posterCanvas"></canvas>
-        <small id="stageHint" class="stage-hint">Drag stickers to move • Click a photo slot to retake one shot</small>
+        <small id="stageHint" class="stage-hint">Drag stickers to move • Click any photo slot to retake one shot</small>
       </div>
 
-      <!-- Layout Selector -->
-      <div class="section-title">📐 Poster Layout</div>
+      <!-- Poster Template Selector -->
+      <div class="section-title">📰 Poster Template &amp; Layout</div>
       <div class="pill-grid layout-pills" id="layoutPills">
         <button class="pill active" data-layout="strip4">🎞️ 4-Cut Strip</button>
-        <button class="pill" data-layout="grid4">🪟 2x2 Grid Poster</button>
-        <button class="pill" data-layout="single">🖼️ Studio Card</button>
+        <button class="pill" data-layout="grid4">🪟 2x2 Grid</button>
+        <button class="pill" data-layout="magazine">📖 Magazine Cover</button>
+        <button class="pill" data-layout="polaroid">📸 Polaroid Collage</button>
+        <button class="pill" data-layout="ticket">🎫 VIP Tour Ticket</button>
+        <button class="pill" data-layout="wanted">🤠 Retro Wanted</button>
       </div>
 
-      <!-- Poster Theme Selector (Live Updates!) -->
-      <div class="section-title">🎨 Live Poster Theme</div>
+      <!-- Poster Color Theme Selector -->
+      <div class="section-title">🎨 Poster Color Palette</div>
       <div class="poster-cards" id="themeCards">
         <div class="poster-card active" data-theme="strawberry">
           <div class="swatch swatch-strawberry"></div>
@@ -126,7 +129,7 @@
         </div>
         <div class="poster-card" data-theme="minimal">
           <div class="swatch swatch-minimal"></div>
-          <strong>Classic White</strong>
+          <strong>Editorial White</strong>
         </div>
       </div>
 
@@ -136,11 +139,23 @@
           <input type="file" id="posterBgInput" accept="image/*" hidden>
         </label>
         <button id="clearBgBtn" class="btn btn-outline btn-clear">Reset BG</button>
+        <select id="posterFontSelect" class="cute-select font-select" title="Poster Font">
+          <option value="Fredoka">Font: Cute Rounded</option>
+          <option value="Playfair Display">Font: Editorial Vogue</option>
+          <option value="Space Mono">Font: Retro Mono</option>
+        </select>
       </div>
 
-      <!-- Stickers & Caption -->
+      <!-- Poster Headline & Subtitle -->
       <div class="control-group">
-        <div class="section-title">🎀 Cute Stickers &amp; Caption</div>
+        <div class="section-title">✍️ Poster Headline &amp; Details</div>
+        <input type="text" id="captionInput" class="text-input" placeholder="Main Poster Title (e.g. MOCHI VOGUE)" value="MOCHI STUDIO">
+        <input type="text" id="subtitleInput" class="text-input" placeholder="Subtitle / Date (e.g. SPECIAL EDITION • 2026)" value="LIMITED EDITION • DEC 2026">
+      </div>
+
+      <!-- Stickers -->
+      <div class="control-group">
+        <div class="section-title">🎀 Cute Stickers</div>
         <div class="sticker-tray" id="stickerTray">
           <button class="sticker-btn">💖</button>
           <button class="sticker-btn">🎀</button>
@@ -150,6 +165,8 @@
           <button class="sticker-btn">🦋</button>
           <button class="sticker-btn">🌸</button>
           <button class="sticker-btn">👑</button>
+          <button class="sticker-btn">💿</button>
+          <button class="sticker-btn">⭐</button>
         </div>
 
         <div class="sticker-tools">
@@ -159,13 +176,11 @@
           <button id="deleteStickerBtn" class="btn btn-outline btn-clear">Delete</button>
           <button id="clearStickersBtn" class="btn btn-outline btn-clear">Clear All</button>
         </div>
-
-        <input type="text" id="captionInput" class="text-input" placeholder="Add a cute caption (e.g. Besties Forever ✨)" value="MOCHI BOOTH • 2026">
       </div>
 
       <!-- Export & QR -->
       <div class="capture-controls export-controls">
-        <button id="downloadBtn" class="btn btn-primary">⬇️ Download HD PNG</button>
+        <button id="downloadBtn" class="btn btn-primary">⬇️ Download HD Poster</button>
         <button id="qrBtn" class="btn btn-secondary">📱 Upload &amp; QR Share</button>
       </div>
     </section>
@@ -174,7 +189,7 @@
   <!-- QR Code Modal -->
   <div id="qrModal" class="modal-backdrop">
     <div class="modal-box">
-      <h3>📱 Share via QR Code</h3>
+      <h3>📱 Share Poster via QR Code</h3>
       <p id="qrStatus" class="modal-note">
         Ready to upload your poster or share the booth link.
       </p>

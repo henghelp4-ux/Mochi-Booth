@@ -7,10 +7,11 @@ const vignetteEl = document.getElementById('vignette');
 const stageHint = document.getElementById('stageHint');
 
 const state = {
-  mode: 'classic', // 'classic', 'studio', 'cute'
+  mode: 'classic', // 'classic', 'poster', 'cute'
   photos: [],
-  layout: 'strip4', // 'strip4', 'grid4', 'single'
+  layout: 'strip4', // 'strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'
   theme: 'strawberry',
+  posterFont: 'Fredoka',
   customBg: null,
   filter: 'none',
   mirrored: true,
@@ -20,20 +21,21 @@ const state = {
   warmth: 10,
   saturate: 110,
   vignette: 15,
-  caption: 'MOCHI BOOTH • 2026',
-  stickers: [], // { emoji, x, y, size, rotation }
+  caption: 'MOCHI STUDIO',
+  subtitle: 'LIMITED EDITION • DEC 2026',
+  stickers: [],
   selectedStickerIndex: -1,
   draggingSticker: null,
   slotRects: []
 };
 
 const themes = {
-  strawberry: { bg: '#ffd6e7', border: '#ff8fab', text: '#be185d', accent: '🍓 💖 ✨' },
-  lavender:   { bg: '#ede9fe', border: '#c084fc', text: '#6b21a8', accent: '🦄 💜 ☁️' },
-  cream:      { bg: '#fef3c7', border: '#fbbf24', text: '#92400e', accent: '🧸 🍯 🌼' },
-  y2k:        { bg: '#e0f2fe', border: '#38bdf8', text: '#0369a1', accent: '🦋 💿 ⚡' },
-  midnight:   { bg: '#1e1b4b', border: '#818cf8', text: '#e0e7ff', accent: '🌙 ⭐ 🪐' },
-  minimal:    { bg: '#ffffff', border: '#e5e7eb', text: '#374151', accent: '📸 • STUDIO' }
+  strawberry: { bg: '#ffd6e7', border: '#ff8fab', text: '#be185d', sub: '#db2777', accent: '🍓 💖 ✨' },
+  lavender:   { bg: '#ede9fe', border: '#c084fc', text: '#581c87', sub: '#7e22ce', accent: '🦄 💜 ☁️' },
+  cream:      { bg: '#fef3c7', border: '#d97706', text: '#78350f', sub: '#b45309', accent: '🧸 🍯 🌼' },
+  y2k:        { bg: '#e0f2fe', border: '#0284c7', text: '#0c4a6e', sub: '#ec4899', accent: '🦋 💿 ⚡' },
+  midnight:   { bg: '#1e1b4b', border: '#818cf8', text: '#f8fafc', sub: '#c7d2fe', accent: '🌙 ⭐ 🪐' },
+  minimal:    { bg: '#ffffff', border: '#18181b', text: '#18181b', sub: '#52525b', accent: 'ISSUE NO. 01 • ARCHIVE' }
 };
 
 function wait(ms) {
@@ -91,24 +93,32 @@ document.querySelectorAll('#modeBar .pill').forEach((btn) => {
 
     if (state.mode === 'classic') {
       state.layout = 'strip4';
+      state.posterFont = 'Fredoka';
       state.vignette = 15;
-    } else if (state.mode === 'studio') {
-      state.layout = 'single';
-      state.brightness = 112;
-      state.contrast = 108;
-      state.vignette = 32;
+    } else if (state.mode === 'poster') {
+      state.layout = 'magazine';
+      state.theme = 'minimal';
+      state.posterFont = 'Playfair Display';
+      state.caption = 'MOCHI VOGUE';
+      state.subtitle = 'WINTER EDITION • VOL. 26';
+      state.vignette = 24;
     } else if (state.mode === 'cute') {
-      state.layout = 'grid4';
+      state.layout = 'polaroid';
+      state.theme = 'strawberry';
+      state.posterFont = 'Fredoka';
       state.saturate = 122;
-      state.vignette = 10;
       if (state.stickers.length === 0) {
         addSticker('🎀');
         addSticker('💖');
       }
     }
 
+    document.getElementById('posterFontSelect').value = state.posterFont;
+    document.getElementById('captionInput').value = state.caption;
+    document.getElementById('subtitleInput').value = state.subtitle;
     syncSliderInputs();
     setActivePill('#layoutPills', 'layout', state.layout);
+    setActiveThemeCard(state.theme);
     updateLiveVideoFilter();
     renderPoster();
   });
@@ -158,7 +168,7 @@ document.querySelectorAll('#filterPills .pill').forEach((btn) => {
   });
 });
 
-// Layout Pills
+// Poster Layout Pills
 document.querySelectorAll('#layoutPills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.layout = btn.dataset.layout;
@@ -174,6 +184,12 @@ document.querySelectorAll('.poster-card').forEach((card) => {
     setActiveThemeCard(state.theme);
     renderPoster();
   });
+});
+
+// Font Selector
+document.getElementById('posterFontSelect').addEventListener('change', (e) => {
+  state.posterFont = e.target.value;
+  renderPoster();
 });
 
 // Custom Poster Background Upload
@@ -198,11 +214,22 @@ document.getElementById('clearBgBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Caption Input
+// Headline & Subtitle Inputs
 document.getElementById('captionInput').addEventListener('input', (e) => {
   state.caption = e.target.value;
   renderPoster();
 });
+
+document.getElementById('subtitleInput').addEventListener('input', (e) => {
+  state.subtitle = e.target.value;
+  renderPoster();
+});
+
+function getRequiredShotCount() {
+  if (state.layout === 'magazine' || state.layout === 'wanted') return 1;
+  if (state.layout === 'ticket') return 2;
+  return 4; // strip4, grid4, polaroid
+}
 
 // Capture Frame into Slot
 function snapPhoto(targetSlot = null) {
@@ -263,7 +290,7 @@ async function startSession() {
   state.isCapturing = true;
   document.getElementById('startBoothBtn').disabled = true;
 
-  const needed = state.layout === 'single' ? 1 : 4;
+  const needed = getRequiredShotCount();
   state.photos = [];
   renderPoster();
 
@@ -296,12 +323,16 @@ document.getElementById('retakeBtn').addEventListener('click', () => {
 // Surprise Me
 document.getElementById('surpriseBtn').addEventListener('click', () => {
   const themeKeys = Object.keys(themes);
+  const layoutKeys = ['strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'];
   const filterKeys = ['none', 'peach', 'lavender', 'vintage', 'bw'];
+
   state.theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+  state.layout = layoutKeys[Math.floor(Math.random() * layoutKeys.length)];
   state.filter = filterKeys[Math.floor(Math.random() * filterKeys.length)];
   state.customBg = null;
 
   setActiveThemeCard(state.theme);
+  setActivePill('#layoutPills', 'layout', state.layout);
   setActivePill('#filterPills', 'filter', state.filter);
   updateLiveVideoFilter();
   renderPoster();
@@ -358,7 +389,7 @@ document.getElementById('clearStickersBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Pointer Dragging (Mouse + Touch) & Slot Retake
+// Pointer Dragging & Slot Retake
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -413,75 +444,253 @@ function drawCoverImage(img, x, y, w, h) {
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
+function drawSlotContent(slot, idx, theme) {
+  ctx.fillStyle = 'rgba(255,255,255,0.78)';
+  ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+
+  if (state.photos[idx]) {
+    drawCoverImage(state.photos[idx], slot.x, slot.y, slot.w, slot.h);
+  } else {
+    ctx.fillStyle = theme.text;
+    ctx.globalAlpha = 0.45;
+    ctx.font = `600 20px "${state.posterFont}", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`Photo ${idx + 1}`, slot.x + slot.w / 2, slot.y + slot.h / 2 + 6);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawBarcode(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  let cursor = x;
+  const pattern = [3, 1, 2, 4, 1, 2, 3, 1, 4, 2, 1, 3, 2, 1, 4, 2];
+  let idx = 0;
+  while (cursor < x + w) {
+    const barW = pattern[idx % pattern.length] * 2;
+    if (idx % 2 === 0 && cursor + barW <= x + w) {
+      ctx.fillRect(cursor, y, barW, h);
+    }
+    cursor += barW + 2;
+    idx++;
+  }
+}
+
 function renderPoster() {
   const t = themes[state.theme];
-  const pad = 32;
-  const gap = 20;
-  const footerH = 100;
+  const font = state.posterFont;
+  const titleText = (state.caption || 'MOCHI STUDIO').toUpperCase();
+  const subText = state.subtitle || 'LIMITED EDITION • 2026';
 
   if (state.layout === 'strip4') {
+    const pad = 32;
+    const gap = 20;
+    const footerH = 110;
     canvas.width = 360 + pad * 2;
     canvas.height = pad + (270 + gap) * 4 + footerH;
+
+    paintBackground(t);
+    const slots = [];
+    for (let i = 0; i < 4; i++) slots.push({ x: pad, y: pad + i * (270 + gap), w: 360, h: 270 });
+    state.slotRects = slots;
+    slots.forEach((s, idx) => drawSlotContent(s, idx, t));
+
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'center';
+    ctx.font = `700 24px "${font}", sans-serif`;
+    ctx.fillText(titleText, canvas.width / 2, canvas.height - 62);
+    ctx.fillStyle = t.sub;
+    ctx.font = `600 14px Quicksand, sans-serif`;
+    ctx.fillText(subText, canvas.width / 2, canvas.height - 34);
   } else if (state.layout === 'grid4') {
+    const pad = 32;
+    const gap = 20;
+    const footerH = 110;
     canvas.width = pad * 2 + 320 * 2 + gap;
     canvas.height = pad + (240 + gap) * 2 + footerH;
-  } else {
-    canvas.width = 540 + pad * 2;
-    canvas.height = pad + 405 + gap + footerH;
-  }
 
-  if (state.customBg) {
-    drawCoverImage(state.customBg, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = t.bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
-  ctx.strokeStyle = t.border;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
-
-  const slots = [];
-  if (state.layout === 'strip4') {
-    for (let i = 0; i < 4; i++) slots.push({ x: pad, y: pad + i * (270 + gap), w: 360, h: 270 });
-  } else if (state.layout === 'grid4') {
+    paintBackground(t);
+    const slots = [];
     for (let r = 0; r < 2; r++) {
       for (let c = 0; c < 2; c++) {
         slots.push({ x: pad + c * (320 + gap), y: pad + r * (240 + gap), w: 320, h: 240 });
       }
     }
-  } else {
-    slots.push({ x: pad, y: pad, w: 540, h: 405 });
-  }
-  state.slotRects = slots;
+    state.slotRects = slots;
+    slots.forEach((s, idx) => drawSlotContent(s, idx, t));
 
-  slots.forEach((slot, idx) => {
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'center';
+    ctx.font = `700 26px "${font}", sans-serif`;
+    ctx.fillText(titleText, canvas.width / 2, canvas.height - 62);
+    ctx.fillStyle = t.sub;
+    ctx.font = `600 15px Quicksand, sans-serif`;
+    ctx.fillText(subText, canvas.width / 2, canvas.height - 34);
+  } else if (state.layout === 'magazine') {
+    canvas.width = 640;
+    canvas.height = 860;
+    paintBackground(t);
 
-    if (state.photos[idx]) {
-      drawCoverImage(state.photos[idx], slot.x, slot.y, slot.w, slot.h);
-    } else {
-      ctx.fillStyle = t.text;
-      ctx.globalAlpha = 0.5;
-      ctx.font = '600 20px Fredoka, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`Photo ${idx + 1}`, slot.x + slot.w / 2, slot.y + slot.h / 2 + 6);
+    const photoSlot = { x: 36, y: 140, w: 568, h: 610 };
+    state.slotRects = [photoSlot];
+    drawSlotContent(photoSlot, 0, t);
+
+    // Magazine Masthead
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'center';
+    ctx.font = `900 58px "${font}", serif`;
+    ctx.fillText(titleText, canvas.width / 2, 92);
+
+    ctx.fillStyle = t.sub;
+    ctx.font = `700 15px "Space Mono", monospace`;
+    ctx.fillText(subText, canvas.width / 2, 122);
+
+    // Editorial Cover Lines
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'left';
+    ctx.font = `700 20px "${font}", sans-serif`;
+    ctx.fillText('EXCLUSIVE STUDIO PORTRAIT', 40, 795);
+    ctx.font = `600 14px Quicksand, sans-serif`;
+    ctx.fillText(t.accent, 40, 822);
+
+    drawBarcode(canvas.width - 140, 775, 100, 46, t.text);
+  } else if (state.layout === 'polaroid') {
+    canvas.width = 680;
+    canvas.height = 860;
+    paintBackground(t);
+
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'center';
+    ctx.font = `700 32px "${font}", sans-serif`;
+    ctx.fillText(titleText, canvas.width / 2, 64);
+
+    const centers = [
+      { cx: 195, cy: 255, angle: -0.06 },
+      { cx: 485, cy: 265, angle: 0.05 },
+      { cx: 195, cy: 555, angle: 0.04 },
+      { cx: 485, cy: 565, angle: -0.05 }
+    ];
+    const slots = [];
+
+    centers.forEach((item, idx) => {
+      const cardW = 245;
+      const cardH = 265;
+      const photoW = 215;
+      const photoH = 195;
+
+      ctx.save();
+      ctx.translate(item.cx, item.cy);
+      ctx.rotate(item.angle);
+
+      ctx.shadowColor = 'rgba(0,0,0,0.16)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
+      ctx.shadowBlur = 0;
+
+      const localSlot = { x: -photoW / 2, y: -cardH / 2 + 16, w: photoW, h: photoH };
+      drawSlotContent(localSlot, idx, t);
+
+      // Cute washi tape strip at top
+      ctx.fillStyle = t.border;
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(-34, -cardH / 2 - 10, 68, 20);
       ctx.globalAlpha = 1;
-    }
-  });
 
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.fillRect(pad, canvas.height - footerH - 8, canvas.width - pad * 2, footerH - 4);
+      ctx.restore();
 
-  ctx.fillStyle = t.text;
-  ctx.textAlign = 'center';
-  ctx.font = '700 24px Fredoka, sans-serif';
-  ctx.fillText(state.caption || 'MOCHI BOOTH', canvas.width / 2, canvas.height - 54);
+      slots.push({
+        x: item.cx - photoW / 2,
+        y: item.cy - cardH / 2 + 16,
+        w: photoW,
+        h: photoH
+      });
+    });
 
-  ctx.font = '600 16px Quicksand, sans-serif';
-  ctx.fillText(t.accent, canvas.width / 2, canvas.height - 26);
+    state.slotRects = slots;
 
+    ctx.fillStyle = t.sub;
+    ctx.textAlign = 'center';
+    ctx.font = `700 18px Quicksand, sans-serif`;
+    ctx.fillText(subText, canvas.width / 2, 790);
+    ctx.fillText(t.accent, canvas.width / 2, 822);
+  } else if (state.layout === 'ticket') {
+    canvas.width = 620;
+    canvas.height = 840;
+    paintBackground(t);
+
+    // Ticket Header Banner
+    ctx.fillStyle = t.border;
+    ctx.fillRect(32, 32, canvas.width - 64, 96);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = `700 32px "${font}", sans-serif`;
+    ctx.fillText(titleText, canvas.width / 2, 88);
+
+    const slots = [
+      { x: 48, y: 152, w: 524, h: 245 },
+      { x: 48, y: 415, w: 524, h: 245 }
+    ];
+    state.slotRects = slots;
+    slots.forEach((s, idx) => drawSlotContent(s, idx, t));
+
+    // Perforated Tear Line
+    ctx.strokeStyle = t.border;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(32, 686);
+    ctx.lineTo(canvas.width - 32, 686);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'left';
+    ctx.font = `700 16px "Space Mono", monospace`;
+    ctx.fillText('ADMIT ONE • VIP BOOTH', 48, 728);
+    ctx.fillStyle = t.sub;
+    ctx.font = `600 14px Quicksand, sans-serif`;
+    ctx.fillText(subText, 48, 758);
+    ctx.fillText(t.accent, 48, 786);
+
+    drawBarcode(canvas.width - 170, 712, 122, 68, t.text);
+  } else if (state.layout === 'wanted') {
+    canvas.width = 640;
+    canvas.height = 840;
+    paintBackground(t);
+
+    // Double Western/Retro Poster Frame
+    ctx.strokeStyle = t.text;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
+
+    ctx.fillStyle = t.text;
+    ctx.textAlign = 'center';
+    ctx.font = `900 54px "${font}", serif`;
+    ctx.fillText('WANTED', canvas.width / 2, 102);
+
+    ctx.fillStyle = t.sub;
+    ctx.font = `700 18px "Space Mono", monospace`;
+    ctx.fillText('★ FOR BEING TOO CUTE ★', canvas.width / 2, 136);
+
+    const photoSlot = { x: 64, y: 162, w: 512, h: 480 };
+    state.slotRects = [photoSlot];
+    drawSlotContent(photoSlot, 0, t);
+
+    ctx.strokeStyle = t.text;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(photoSlot.x, photoSlot.y, photoSlot.w, photoSlot.h);
+
+    ctx.fillStyle = t.text;
+    ctx.font = `700 32px "${font}", sans-serif`;
+    ctx.fillText(titleText, canvas.width / 2, 706);
+
+    ctx.fillStyle = t.sub;
+    ctx.font = `700 18px "Space Mono", monospace`;
+    ctx.fillText(subText, canvas.width / 2, 746);
+    ctx.fillText(t.accent, canvas.width / 2, 782);
+  }
+
+  // Draw Stickers on top of any poster layout
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   state.stickers.forEach((s, idx) => {
@@ -501,15 +710,28 @@ function renderPoster() {
   });
 }
 
+function paintBackground(t) {
+  if (state.customBg) {
+    drawCoverImage(state.customBg, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = t.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  ctx.strokeStyle = t.border;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+}
+
 // Download HD PNG
 document.getElementById('downloadBtn').addEventListener('click', () => {
   const link = document.createElement('a');
-  link.download = `mochi-booth-${Date.now()}.png`;
+  link.download = `mochi-poster-${Date.now()}.png`;
   link.href = canvas.toDataURL('image/png', 1.0);
   link.click();
 });
 
-// QR Sharing (Fallback link + Optional Cloudinary / ImgBB upload)
+// QR Sharing
 const qrModal = document.getElementById('qrModal');
 const qrContainer = document.getElementById('qrcode');
 const qrStatus = document.getElementById('qrStatus');
@@ -532,7 +754,7 @@ document.getElementById('qrBtn').addEventListener('click', () => {
   const fallbackUrl = window.location.href.startsWith('http')
     ? window.location.href
     : 'https://github.com';
-  qrStatus.textContent = 'Showing booth link. Upload below to encode the actual PNG into the QR.';
+  qrStatus.textContent = 'Showing booth link. Upload below to encode your poster into the QR.';
   renderQrCode(fallbackUrl);
   qrModal.classList.add('open');
 });
@@ -582,7 +804,7 @@ document.getElementById('uploadPhotoBtn').addEventListener('click', async () => 
     }
 
     renderQrCode(imageUrl);
-    qrStatus.textContent = 'Uploaded. Scan the QR code to download the poster.';
+    qrStatus.textContent = 'Uploaded! Scan the QR code to download your poster.';
   } catch (err) {
     qrStatus.textContent = err.message;
   }

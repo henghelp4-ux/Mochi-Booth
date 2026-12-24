@@ -59,7 +59,7 @@ header p {
   max-width: 1280px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: 1.1fr 0.9fr;
   gap: 24px;
   align-items: start;
 }
@@ -80,9 +80,9 @@ header p {
 }
 
 .section-title {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   color: var(--text-main);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -156,20 +156,20 @@ video.mirrored {
 .capture-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   justify-content: center;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .export-controls {
-  margin-top: 20px;
+  margin-top: 18px;
 }
 
 .btn {
   border: none;
   border-radius: 999px;
-  padding: 12px 22px;
-  font-size: 1rem;
+  padding: 11px 20px;
+  font-size: 0.98rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -219,8 +219,8 @@ video.mirrored {
 }
 
 .btn-upload {
-  padding: 8px 16px;
-  font-size: 0.9rem;
+  padding: 7px 14px;
+  font-size: 0.88rem;
 }
 
 .btn-full {
@@ -231,7 +231,7 @@ video.mirrored {
 select.cute-select {
   border-radius: 999px;
   border: 2px solid #fbcfe8;
-  padding: 10px 16px;
+  padding: 9px 14px;
   font-family: 'Fredoka', sans-serif;
   color: var(--text-main);
   background: #fff;
@@ -239,10 +239,15 @@ select.cute-select {
   outline: none;
 }
 
+.font-select {
+  font-size: 0.85rem;
+  padding: 7px 12px;
+}
+
 /* Tabs & Adjustments */
 .control-group {
-  margin-top: 20px;
-  padding-top: 18px;
+  margin-top: 18px;
+  padding-top: 16px;
   border-top: 2px dashed #fce7f3;
 }
 
@@ -257,13 +262,13 @@ select.cute-select {
 }
 
 .pill {
-  padding: 8px 15px;
+  padding: 7px 13px;
   border-radius: 16px;
   background: #fff5f8;
   border: 2px solid transparent;
   cursor: pointer;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: var(--text-main);
   transition: all 0.15s;
 }
@@ -277,7 +282,7 @@ select.cute-select {
 .sliders-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 
 .slider-span {
@@ -287,7 +292,7 @@ select.cute-select {
 .slider-item label {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
   margin-bottom: 4px;
   color: var(--text-muted);
@@ -306,9 +311,9 @@ input[type="range"] {
   align-items: center;
   background: repeating-conic-gradient(#fdf2f8 0% 25%, #ffffff 0% 50%) 50% / 20px 20px;
   border-radius: 20px;
-  padding: 20px;
+  padding: 18px;
   border: 2px solid #fbcfe8;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .stage-hint {
@@ -319,7 +324,7 @@ input[type="range"] {
 
 canvas#posterCanvas {
   max-width: 100%;
-  max-height: 540px;
+  max-height: 560px;
   border-radius: 8px;
   box-shadow: 0 10px 28px rgba(74, 59, 71, 0.18);
   cursor: grab;
@@ -333,7 +338,7 @@ canvas#posterCanvas:active {
 .poster-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -341,16 +346,18 @@ canvas#posterCanvas:active {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  align-items: center;
+  margin-bottom: 4px;
 }
 
 .poster-card {
-  padding: 10px;
-  border-radius: 16px;
+  padding: 8px;
+  border-radius: 14px;
   border: 2px solid #f3e8ff;
   background: #fff;
   text-align: center;
   cursor: pointer;
+  font-size: 0.85rem;
   transition: all 0.15s;
 }
 
@@ -361,10 +368,10 @@ canvas#posterCanvas:active {
 }
 
 .swatch {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  margin: 0 auto 6px;
+  margin: 0 auto 4px;
   border: 2px solid rgba(0, 0, 0, 0.08);
 }
 
@@ -378,23 +385,23 @@ canvas#posterCanvas:active {
 .sticker-tray {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
 }
 
 .sticker-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   margin-top: 10px;
 }
 
 .sticker-btn {
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   background: #fff;
   border: 2px solid #fce7f3;
   border-radius: 14px;
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   cursor: pointer;
   transition: transform 0.15s;
 }
@@ -406,7 +413,7 @@ canvas#posterCanvas:active {
 
 .text-input {
   width: 100%;
-  padding: 10px 16px;
+  padding: 9px 14px;
   border-radius: 14px;
   border: 2px solid #fbcfe8;
   font-family: 'Quicksand', sans-serif;
