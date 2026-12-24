@@ -3,20 +3,28 @@ const canvas = document.getElementById('posterCanvas');
 const ctx = canvas.getContext('2d');
 const countdownEl = document.getElementById('countdown');
 const flashEl = document.getElementById('flash');
+const vignetteEl = document.getElementById('vignette');
+const stageHint = document.getElementById('stageHint');
 
-// App State
 const state = {
+  mode: 'classic', // 'classic', 'studio', 'cute'
   photos: [],
   layout: 'strip4', // 'strip4', 'grid4', 'single'
   theme: 'strawberry',
+  customBg: null,
   filter: 'none',
+  mirrored: true,
+  isCapturing: false,
   brightness: 105,
   contrast: 102,
   warmth: 10,
   saturate: 110,
+  vignette: 15,
   caption: 'MOCHI BOOTH • 2026',
-  stickers: [], // { emoji, x, y, size }
-  draggingSticker: null
+  stickers: [], // { emoji, x, y, size, rotation }
+  selectedStickerIndex: -1,
+  draggingSticker: null,
+  slotRects: []
 };
 
 const themes = {
@@ -28,8 +36,15 @@ const themes = {
   minimal:    { bg: '#ffffff', border: '#e5e7eb', text: '#374151', accent: '📸 • STUDIO' }
 };
 
-// Initialize Webcam
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function initCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    stageHint.textContent = 'Webcam API unavailable in this browser context.';
+    return;
+  }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' },
@@ -37,11 +52,10 @@ async function initCamera() {
     });
     video.srcObject = stream;
   } catch (err) {
-    alert('Camera access is needed for Mochi Booth! Please allow webcam permissions and reload.');
+    stageHint.textContent = 'Camera blocked. Allow webcam access to capture photos.';
   }
 }
 
-// Build CSS Filter String
 function getFilterString() {
   let base = `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturate}%) sepia(${state.warmth}%)`;
   if (state.filter === 'peach') base += ' hue-rotate(-10deg) brightness(106%)';
@@ -53,59 +67,147 @@ function getFilterString() {
 
 function updateLiveVideoFilter() {
   video.style.filter = getFilterString();
+  video.classList.toggle('mirrored', state.mirrored);
+  vignetteEl.style.setProperty('--vignette-opacity', (state.vignette / 100).toFixed(2));
 }
 
-// Lighting Sliders
+function setActivePill(containerSelector, attr, value) {
+  document.querySelectorAll(`${containerSelector} .pill`).forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset[attr] === value);
+  });
+}
+
+function setActiveThemeCard(themeKey) {
+  document.querySelectorAll('.poster-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.theme === themeKey);
+  });
+}
+
+// Booth Mode Presets
+document.querySelectorAll('#modeBar .pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.mode = btn.dataset.mode;
+    setActivePill('#modeBar', 'mode', state.mode);
+
+    if (state.mode === 'classic') {
+      state.layout = 'strip4';
+      state.vignette = 15;
+    } else if (state.mode === 'studio') {
+      state.layout = 'single';
+      state.brightness = 112;
+      state.contrast = 108;
+      state.vignette = 32;
+    } else if (state.mode === 'cute') {
+      state.layout = 'grid4';
+      state.saturate = 122;
+      state.vignette = 10;
+      if (state.stickers.length === 0) {
+        addSticker('🎀');
+        addSticker('💖');
+      }
+    }
+
+    syncSliderInputs();
+    setActivePill('#layoutPills', 'layout', state.layout);
+    updateLiveVideoFilter();
+    renderPoster();
+  });
+});
+
+function syncSliderInputs() {
+  ['brightness', 'contrast', 'warmth', 'saturate'].forEach((id) => {
+    document.getElementById(id).value = state[id];
+    document.getElementById(`val-${id}`).textContent = `${state[id]}%`;
+  });
+  document.getElementById('vignetteRange').value = state.vignette;
+  document.getElementById('val-vignette').textContent = `${state.vignette}%`;
+}
+
+// Lighting & Vignette Sliders
 ['brightness', 'contrast', 'warmth', 'saturate'].forEach((id) => {
   const input = document.getElementById(id);
   input.addEventListener('input', (e) => {
-    state[id] = e.target.value;
-    document.getElementById(`val-${id}`).textContent = `${e.target.value}%`;
+    state[id] = Number(e.target.value);
+    document.getElementById(`val-${id}`).textContent = `${state[id]}%`;
     updateLiveVideoFilter();
   });
+});
+
+document.getElementById('vignetteRange').addEventListener('input', (e) => {
+  state.vignette = Number(e.target.value);
+  document.getElementById('val-vignette').textContent = `${state.vignette}%`;
+  updateLiveVideoFilter();
+  renderPoster();
+});
+
+// Mirror Toggle
+const mirrorBtn = document.getElementById('mirrorBtn');
+mirrorBtn.addEventListener('click', () => {
+  state.mirrored = !state.mirrored;
+  mirrorBtn.textContent = `🪞 Mirror: ${state.mirrored ? 'On' : 'Off'}`;
+  updateLiveVideoFilter();
 });
 
 // Filter Pills
 document.querySelectorAll('#filterPills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#filterPills .pill').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
     state.filter = btn.dataset.filter;
+    setActivePill('#filterPills', 'filter', state.filter);
     updateLiveVideoFilter();
     renderPoster();
   });
 });
 
-// Layout Pills (Live Update!)
+// Layout Pills
 document.querySelectorAll('#layoutPills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#layoutPills .pill').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
     state.layout = btn.dataset.layout;
+    setActivePill('#layoutPills', 'layout', state.layout);
     renderPoster();
   });
 });
 
-// Poster Theme Selector (Live Update!)
+// Theme Cards
 document.querySelectorAll('.poster-card').forEach((card) => {
   card.addEventListener('click', () => {
-    document.querySelectorAll('.poster-card').forEach((c) => c.classList.remove('active'));
-    card.classList.add('active');
     state.theme = card.dataset.theme;
+    setActiveThemeCard(state.theme);
     renderPoster();
   });
 });
 
-// Caption Input (Live Update!)
+// Custom Poster Background Upload
+document.getElementById('posterBgInput').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      state.customBg = img;
+      renderPoster();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('clearBgBtn').addEventListener('click', () => {
+  state.customBg = null;
+  document.getElementById('posterBgInput').value = '';
+  renderPoster();
+});
+
+// Caption Input
 document.getElementById('captionInput').addEventListener('input', (e) => {
   state.caption = e.target.value;
   renderPoster();
 });
 
-// Capture Single Frame
-function snapPhoto() {
+// Capture Frame into Slot
+function snapPhoto(targetSlot = null) {
   flashEl.classList.add('flash');
-  setTimeout(() => flashEl.classList.remove('flash'), 120);
+  setTimeout(() => flashEl.classList.remove('flash'), 140);
 
   const tempCanvas = document.createElement('canvas');
   tempCanvas.width = video.videoWidth || 800;
@@ -113,38 +215,76 @@ function snapPhoto() {
   const tCtx = tempCanvas.getContext('2d');
 
   tCtx.filter = getFilterString();
-  tCtx.translate(tempCanvas.width, 0);
-  tCtx.scale(-1, 1);
+  if (state.mirrored) {
+    tCtx.translate(tempCanvas.width, 0);
+    tCtx.scale(-1, 1);
+  }
   tCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
 
+  if (state.vignette > 0) {
+    const grad = tCtx.createRadialGradient(
+      tempCanvas.width / 2,
+      tempCanvas.height / 2,
+      tempCanvas.width * 0.25,
+      tempCanvas.width / 2,
+      tempCanvas.height / 2,
+      tempCanvas.width * 0.65
+    );
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, `rgba(28,16,26,${(state.vignette / 100).toFixed(2)})`);
+    tCtx.fillStyle = grad;
+    tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+  }
+
   const img = new Image();
-  img.src = tempCanvas.toDataURL('image/png');
   img.onload = () => {
-    state.photos.push(img);
+    if (targetSlot !== null) {
+      state.photos[targetSlot] = img;
+    } else {
+      state.photos.push(img);
+    }
     renderPoster();
   };
+  img.src = tempCanvas.toDataURL('image/png');
 }
 
-// Run Countdown & Multi-Shot Sequence
+async function runCountdown(delaySec) {
+  if (delaySec <= 0) return;
+  countdownEl.classList.add('active');
+  for (let s = delaySec; s > 0; s--) {
+    countdownEl.textContent = s;
+    await wait(1000);
+  }
+  countdownEl.classList.remove('active');
+}
+
 async function startSession() {
+  if (state.isCapturing) return;
+  state.isCapturing = true;
+  document.getElementById('startBoothBtn').disabled = true;
+
   const needed = state.layout === 'single' ? 1 : 4;
   state.photos = [];
   renderPoster();
 
   const delaySec = parseInt(document.getElementById('timerSelect').value, 10);
-
   for (let i = 0; i < needed; i++) {
-    if (delaySec > 0) {
-      countdownEl.classList.add('active');
-      for (let s = delaySec; s > 0; s--) {
-        countdownEl.textContent = s;
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-      countdownEl.classList.remove('active');
-    }
+    await runCountdown(delaySec);
     snapPhoto();
-    await new Promise((r) => setTimeout(r, 450));
+    await wait(450);
   }
+
+  state.isCapturing = false;
+  document.getElementById('startBoothBtn').disabled = false;
+}
+
+async function retakeSlot(slotIndex) {
+  if (state.isCapturing) return;
+  state.isCapturing = true;
+  const delaySec = parseInt(document.getElementById('timerSelect').value, 10);
+  await runCountdown(delaySec);
+  snapPhoto(slotIndex);
+  state.isCapturing = false;
 }
 
 document.getElementById('startBoothBtn').addEventListener('click', startSession);
@@ -153,75 +293,126 @@ document.getElementById('retakeBtn').addEventListener('click', () => {
   renderPoster();
 });
 
-// Surprise Me Button
+// Surprise Me
 document.getElementById('surpriseBtn').addEventListener('click', () => {
   const themeKeys = Object.keys(themes);
   const filterKeys = ['none', 'peach', 'lavender', 'vintage', 'bw'];
-  const randomTheme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
-  const randomFilter = filterKeys[Math.floor(Math.random() * filterKeys.length)];
+  state.theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+  state.filter = filterKeys[Math.floor(Math.random() * filterKeys.length)];
+  state.customBg = null;
 
-  state.theme = randomTheme;
-  state.filter = randomFilter;
-
-  document.querySelectorAll('.poster-card').forEach((c) => {
-    c.classList.toggle('active', c.dataset.theme === randomTheme);
-  });
-  document.querySelectorAll('#filterPills .pill').forEach((b) => {
-    b.classList.toggle('active', b.dataset.filter === randomFilter);
-  });
-
+  setActiveThemeCard(state.theme);
+  setActivePill('#filterPills', 'filter', state.filter);
   updateLiveVideoFilter();
   renderPoster();
 });
 
 // Stickers
-document.querySelectorAll('#stickerTray .sticker-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.stickers.push({
-      emoji: btn.textContent,
-      x: canvas.width / 2 + (Math.random() * 60 - 30),
-      y: canvas.height / 2 + (Math.random() * 60 - 30),
-      size: 54
-    });
-    renderPoster();
+function addSticker(emoji) {
+  state.stickers.push({
+    emoji,
+    x: canvas.width / 2 + (Math.random() * 80 - 40),
+    y: canvas.height / 2 + (Math.random() * 80 - 40),
+    size: 56,
+    rotation: 0
   });
+  state.selectedStickerIndex = state.stickers.length - 1;
+  renderPoster();
+}
+
+document.querySelectorAll('#stickerTray .sticker-btn').forEach((btn) => {
+  btn.addEventListener('click', () => addSticker(btn.textContent));
+});
+
+document.getElementById('stickerSmallerBtn').addEventListener('click', () => {
+  const s = state.stickers[state.selectedStickerIndex];
+  if (!s) return;
+  s.size = Math.max(24, s.size - 10);
+  renderPoster();
+});
+
+document.getElementById('stickerBiggerBtn').addEventListener('click', () => {
+  const s = state.stickers[state.selectedStickerIndex];
+  if (!s) return;
+  s.size = Math.min(140, s.size + 10);
+  renderPoster();
+});
+
+document.getElementById('stickerRotateBtn').addEventListener('click', () => {
+  const s = state.stickers[state.selectedStickerIndex];
+  if (!s) return;
+  s.rotation = (s.rotation + 15) % 360;
+  renderPoster();
+});
+
+document.getElementById('deleteStickerBtn').addEventListener('click', () => {
+  if (state.selectedStickerIndex < 0) return;
+  state.stickers.splice(state.selectedStickerIndex, 1);
+  state.selectedStickerIndex = state.stickers.length - 1;
+  renderPoster();
 });
 
 document.getElementById('clearStickersBtn').addEventListener('click', () => {
   state.stickers = [];
+  state.selectedStickerIndex = -1;
   renderPoster();
 });
 
-// Drag Stickers on Canvas
-canvas.addEventListener('mousedown', (e) => {
+// Pointer Dragging (Mouse + Touch) & Slot Retake
+function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  const mouseX = (e.clientX - rect.left) * scaleX;
-  const mouseY = (e.clientY - rect.top) * scaleY;
+  return {
+    x: (e.clientX - rect.left) * (canvas.width / rect.width),
+    y: (e.clientY - rect.top) * (canvas.height / rect.height)
+  };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  const pt = getCanvasCoords(e);
 
   for (let i = state.stickers.length - 1; i >= 0; i--) {
     const s = state.stickers[i];
-    if (Math.hypot(mouseX - s.x, mouseY - s.y) < s.size * 0.7) {
+    if (Math.hypot(pt.x - s.x, pt.y - s.y) < s.size * 0.75) {
+      state.selectedStickerIndex = i;
       state.draggingSticker = s;
-      break;
+      canvas.setPointerCapture(e.pointerId);
+      renderPoster();
+      return;
     }
+  }
+
+  state.selectedStickerIndex = -1;
+  const slotIdx = state.slotRects.findIndex(
+    (r) => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h
+  );
+  if (slotIdx !== -1 && state.photos[slotIdx]) {
+    retakeSlot(slotIdx);
+  } else {
+    renderPoster();
   }
 });
 
-canvas.addEventListener('mousemove', (e) => {
+canvas.addEventListener('pointermove', (e) => {
   if (!state.draggingSticker) return;
-  const rect = canvas.getBoundingClientRect();
-  state.draggingSticker.x = (e.clientX - rect.left) * (canvas.width / rect.width);
-  state.draggingSticker.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+  const pt = getCanvasCoords(e);
+  state.draggingSticker.x = pt.x;
+  state.draggingSticker.y = pt.y;
   renderPoster();
 });
 
-window.addEventListener('mouseup', () => {
+canvas.addEventListener('pointerup', () => {
   state.draggingSticker = null;
 });
 
-// Render High-Res Poster Canvas (Updates Live!)
+function drawCoverImage(img, x, y, w, h) {
+  const scale = Math.max(w / img.width, h / img.height);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (img.width - sw) / 2;
+  const sy = (img.height - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
 function renderPoster() {
   const t = themes[state.theme];
   const pad = 32;
@@ -229,32 +420,27 @@ function renderPoster() {
   const footerH = 100;
 
   if (state.layout === 'strip4') {
-    const slotW = 360;
-    const slotH = 270;
-    canvas.width = slotW + pad * 2;
-    canvas.height = pad + (slotH + gap) * 4 + footerH;
+    canvas.width = 360 + pad * 2;
+    canvas.height = pad + (270 + gap) * 4 + footerH;
   } else if (state.layout === 'grid4') {
-    const slotW = 320;
-    const slotH = 240;
-    canvas.width = pad * 2 + slotW * 2 + gap;
-    canvas.height = pad + (slotH + gap) * 2 + footerH;
+    canvas.width = pad * 2 + 320 * 2 + gap;
+    canvas.height = pad + (240 + gap) * 2 + footerH;
   } else {
-    const slotW = 540;
-    const slotH = 405;
-    canvas.width = slotW + pad * 2;
-    canvas.height = pad + slotH + gap + footerH;
+    canvas.width = 540 + pad * 2;
+    canvas.height = pad + 405 + gap + footerH;
   }
 
-  // Poster Background
-  ctx.fillStyle = t.bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (state.customBg) {
+    drawCoverImage(state.customBg, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = t.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
-  // Decorative Inner Border
   ctx.strokeStyle = t.border;
   ctx.lineWidth = 6;
   ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
 
-  // Draw Photo Slots
   const slots = [];
   if (state.layout === 'strip4') {
     for (let i = 0; i < 4; i++) slots.push({ x: pad, y: pad + i * (270 + gap), w: 360, h: 270 });
@@ -267,16 +453,17 @@ function renderPoster() {
   } else {
     slots.push({ x: pad, y: pad, w: 540, h: 405 });
   }
+  state.slotRects = slots;
 
   slots.forEach((slot, idx) => {
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
 
     if (state.photos[idx]) {
-      ctx.drawImage(state.photos[idx], slot.x, slot.y, slot.w, slot.h);
+      drawCoverImage(state.photos[idx], slot.x, slot.y, slot.w, slot.h);
     } else {
       ctx.fillStyle = t.text;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = 0.5;
       ctx.font = '600 20px Fredoka, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`Photo ${idx + 1}`, slot.x + slot.w / 2, slot.y + slot.h / 2 + 6);
@@ -284,7 +471,9 @@ function renderPoster() {
     }
   });
 
-  // Footer Caption & Accents
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fillRect(pad, canvas.height - footerH - 8, canvas.width - pad * 2, footerH - 4);
+
   ctx.fillStyle = t.text;
   ctx.textAlign = 'center';
   ctx.font = '700 24px Fredoka, sans-serif';
@@ -293,12 +482,22 @@ function renderPoster() {
   ctx.font = '600 16px Quicksand, sans-serif';
   ctx.fillText(t.accent, canvas.width / 2, canvas.height - 26);
 
-  // Draw Stickers
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  state.stickers.forEach((s) => {
+  state.stickers.forEach((s, idx) => {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate((s.rotation * Math.PI) / 180);
     ctx.font = `${s.size}px serif`;
-    ctx.fillText(s.emoji, s.x, s.y);
+    ctx.fillText(s.emoji, 0, 0);
+
+    if (idx === state.selectedStickerIndex) {
+      ctx.strokeStyle = '#ff7eb3';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(-s.size * 0.55, -s.size * 0.55, s.size * 1.1, s.size * 1.1);
+    }
+    ctx.restore();
   });
 }
 
@@ -310,23 +509,83 @@ document.getElementById('downloadBtn').addEventListener('click', () => {
   link.click();
 });
 
-// QR Code Modal
+// QR Sharing (Fallback link + Optional Cloudinary / ImgBB upload)
 const qrModal = document.getElementById('qrModal');
 const qrContainer = document.getElementById('qrcode');
+const qrStatus = document.getElementById('qrStatus');
+const shareUrlLink = document.getElementById('shareUrlLink');
 
-document.getElementById('qrBtn').addEventListener('click', () => {
+function renderQrCode(url) {
   qrContainer.innerHTML = '';
-  const shareUrl = window.location.href.startsWith('http')
-    ? window.location.href
-    : 'https://github.com';
   new QRCode(qrContainer, {
-    text: shareUrl,
+    text: url,
     width: 180,
     height: 180,
     colorDark: '#4a3b47',
     colorLight: '#fff5f8'
   });
+  shareUrlLink.href = url;
+  shareUrlLink.textContent = url;
+}
+
+document.getElementById('qrBtn').addEventListener('click', () => {
+  const fallbackUrl = window.location.href.startsWith('http')
+    ? window.location.href
+    : 'https://github.com';
+  qrStatus.textContent = 'Showing booth link. Upload below to encode the actual PNG into the QR.';
+  renderQrCode(fallbackUrl);
   qrModal.classList.add('open');
+});
+
+document.getElementById('uploadPhotoBtn').addEventListener('click', async () => {
+  const provider = document.getElementById('uploadProvider').value;
+  const endpoint = document.getElementById('uploadEndpoint').value.trim();
+  const key = document.getElementById('uploadKey').value.trim();
+
+  if (provider === 'none') {
+    const fallbackUrl = window.location.href.startsWith('http')
+      ? window.location.href
+      : 'https://github.com';
+    renderQrCode(fallbackUrl);
+    return;
+  }
+
+  const dataUrl = canvas.toDataURL('image/png', 1.0);
+  qrStatus.textContent = 'Uploading poster...';
+
+  try {
+    let imageUrl = '';
+    if (provider === 'cloudinary') {
+      if (!endpoint || !key) throw new Error('Enter Cloudinary cloud name and unsigned preset.');
+      const form = new FormData();
+      form.append('file', dataUrl);
+      form.append('upload_preset', key);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(endpoint)}/image/upload`, {
+        method: 'POST',
+        body: form
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || 'Cloudinary upload failed.');
+      imageUrl = json.secure_url;
+    } else if (provider === 'imgbb') {
+      if (!key) throw new Error('Enter an ImgBB API key.');
+      const base64 = dataUrl.split(',')[1];
+      const form = new FormData();
+      form.append('image', base64);
+      const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        body: form
+      });
+      const json = await res.json();
+      if (!res.ok || !json.data?.url) throw new Error(json.error?.message || 'ImgBB upload failed.');
+      imageUrl = json.data.url;
+    }
+
+    renderQrCode(imageUrl);
+    qrStatus.textContent = 'Uploaded. Scan the QR code to download the poster.';
+  } catch (err) {
+    qrStatus.textContent = err.message;
+  }
 });
 
 document.getElementById('closeQrBtn').addEventListener('click', () => {
@@ -335,5 +594,6 @@ document.getElementById('closeQrBtn').addEventListener('click', () => {
 
 // Boot
 initCamera();
+syncSliderInputs();
 updateLiveVideoFilter();
 renderPoster();

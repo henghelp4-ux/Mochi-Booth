@@ -14,6 +14,11 @@
   <header>
     <h1>✨ Mochi Booth ✨</h1>
     <p>Pastel Korean-Style Photobooth • Live Poster Selector • Beauty Lighting</p>
+    <div class="mode-bar" id="modeBar">
+      <button class="pill active" data-mode="classic">🎞️ Classic Booth</button>
+      <button class="pill" data-mode="studio">💡 Studio Mode</button>
+      <button class="pill" data-mode="cute">🎀 Cute Booth</button>
+    </div>
   </header>
 
   <main class="app-container">
@@ -21,6 +26,7 @@
     <section class="panel">
       <div class="camera-wrapper">
         <video id="video" autoplay playsinline></video>
+        <div id="vignette" class="vignette-overlay"></div>
         <div id="countdown" class="countdown-overlay">3</div>
         <div id="flash" class="flash-overlay"></div>
       </div>
@@ -29,10 +35,12 @@
         <select id="timerSelect" class="cute-select" title="Countdown Timer">
           <option value="3">⏱️ 3s Timer</option>
           <option value="5">⏱️ 5s Timer</option>
+          <option value="10">⏱️ 10s Timer</option>
           <option value="0">⚡ Instant</option>
         </select>
 
         <button id="startBoothBtn" class="btn btn-primary">📸 Start Photo Session</button>
+        <button id="mirrorBtn" class="btn btn-outline">🪞 Mirror: On</button>
         <button id="retakeBtn" class="btn btn-outline">🔄 Retake All</button>
         <button id="surpriseBtn" class="btn btn-surprise">🎲 Surprise Me</button>
       </div>
@@ -57,6 +65,10 @@
             <label>Soft Glow <span id="val-saturate">110%</span></label>
             <input type="range" id="saturate" min="60" max="160" value="110">
           </div>
+          <div class="slider-item slider-span">
+            <label>Edge Vignette <span id="val-vignette">15%</span></label>
+            <input type="range" id="vignetteRange" min="0" max="70" value="15">
+          </div>
         </div>
       </div>
 
@@ -78,7 +90,7 @@
       <div class="section-title">🖼️ Live Poster Preview</div>
       <div class="preview-stage">
         <canvas id="posterCanvas"></canvas>
-        <small class="stage-hint">Tip: Drag stickers directly on your poster!</small>
+        <small id="stageHint" class="stage-hint">Drag stickers to move • Click a photo slot to retake one shot</small>
       </div>
 
       <!-- Layout Selector -->
@@ -86,7 +98,7 @@
       <div class="pill-grid layout-pills" id="layoutPills">
         <button class="pill active" data-layout="strip4">🎞️ 4-Cut Strip</button>
         <button class="pill" data-layout="grid4">🪟 2x2 Grid Poster</button>
-        <button class="pill" data-layout="single">portrait Studio Card</button>
+        <button class="pill" data-layout="single">🖼️ Studio Card</button>
       </div>
 
       <!-- Poster Theme Selector (Live Updates!) -->
@@ -118,6 +130,14 @@
         </div>
       </div>
 
+      <div class="upload-row">
+        <label class="btn btn-outline btn-upload">
+          📤 Custom Poster BG
+          <input type="file" id="posterBgInput" accept="image/*" hidden>
+        </label>
+        <button id="clearBgBtn" class="btn btn-outline btn-clear">Reset BG</button>
+      </div>
+
       <!-- Stickers & Caption -->
       <div class="control-group">
         <div class="section-title">🎀 Cute Stickers &amp; Caption</div>
@@ -130,15 +150,23 @@
           <button class="sticker-btn">🦋</button>
           <button class="sticker-btn">🌸</button>
           <button class="sticker-btn">👑</button>
-          <button id="clearStickersBtn" class="btn btn-outline btn-clear">Clear</button>
         </div>
+
+        <div class="sticker-tools">
+          <button id="stickerSmallerBtn" class="btn btn-outline btn-clear">A-</button>
+          <button id="stickerBiggerBtn" class="btn btn-outline btn-clear">A+</button>
+          <button id="stickerRotateBtn" class="btn btn-outline btn-clear">↻ Rotate</button>
+          <button id="deleteStickerBtn" class="btn btn-outline btn-clear">Delete</button>
+          <button id="clearStickersBtn" class="btn btn-outline btn-clear">Clear All</button>
+        </div>
+
         <input type="text" id="captionInput" class="text-input" placeholder="Add a cute caption (e.g. Besties Forever ✨)" value="MOCHI BOOTH • 2026">
       </div>
 
       <!-- Export & QR -->
       <div class="capture-controls export-controls">
         <button id="downloadBtn" class="btn btn-primary">⬇️ Download HD PNG</button>
-        <button id="qrBtn" class="btn btn-secondary">📱 Get QR Code</button>
+        <button id="qrBtn" class="btn btn-secondary">📱 Upload &amp; QR Share</button>
       </div>
     </section>
   </main>
@@ -146,11 +174,24 @@
   <!-- QR Code Modal -->
   <div id="qrModal" class="modal-backdrop">
     <div class="modal-box">
-      <h3>📱 Scan to Open Mochi Booth</h3>
-      <p class="modal-note">
-        Scan this QR code to open the booth link on your phone! (To transfer saved photos directly via QR, connect a cloud bucket like Firebase or Cloudinary.)
+      <h3>📱 Share via QR Code</h3>
+      <p id="qrStatus" class="modal-note">
+        Ready to upload your poster or share the booth link.
       </p>
+
+      <div class="upload-config">
+        <select id="uploadProvider" class="cute-select upload-select">
+          <option value="none">Link Only (No Upload)</option>
+          <option value="cloudinary">Cloudinary (Unsigned Preset)</option>
+          <option value="imgbb">ImgBB (API Key)</option>
+        </select>
+        <input type="text" id="uploadEndpoint" class="text-input" placeholder="Cloudinary cloud name (e.g. demo)">
+        <input type="text" id="uploadKey" class="text-input" placeholder="Unsigned preset or ImgBB API key">
+        <button id="uploadPhotoBtn" class="btn btn-secondary btn-full">☁️ Upload Poster &amp; Generate QR</button>
+      </div>
+
       <div id="qrcode"></div>
+      <a id="shareUrlLink" class="share-link" target="_blank" rel="noopener"></a>
       <button id="closeQrBtn" class="btn btn-primary btn-full">Done ✨</button>
     </div>
   </div>
