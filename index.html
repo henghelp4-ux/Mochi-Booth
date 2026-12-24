@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mochi Booth ✨ Cute Korean-Style Photobooth</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+
+  <header>
+    <h1>✨ Mochi Booth ✨</h1>
+    <p>Pastel Korean-Style Photobooth • Live Poster Selector • Beauty Lighting</p>
+  </header>
+
+  <main class="app-container">
+    <!-- LEFT COLUMN: CAMERA & STUDIO CONTROLS -->
+    <section class="panel">
+      <div class="camera-wrapper">
+        <video id="video" autoplay playsinline></video>
+        <div id="countdown" class="countdown-overlay">3</div>
+        <div id="flash" class="flash-overlay"></div>
+      </div>
+
+      <div class="capture-controls">
+        <select id="timerSelect" class="cute-select" title="Countdown Timer">
+          <option value="3">⏱️ 3s Timer</option>
+          <option value="5">⏱️ 5s Timer</option>
+          <option value="0">⚡ Instant</option>
+        </select>
+
+        <button id="startBoothBtn" class="btn btn-primary">📸 Start Photo Session</button>
+        <button id="retakeBtn" class="btn btn-outline">🔄 Retake All</button>
+        <button id="surpriseBtn" class="btn btn-surprise">🎲 Surprise Me</button>
+      </div>
+
+      <!-- Beauty Lighting Sliders -->
+      <div class="control-group">
+        <div class="section-title">💡 Studio Beauty Lighting</div>
+        <div class="sliders-grid">
+          <div class="slider-item">
+            <label>Brightness <span id="val-brightness">105%</span></label>
+            <input type="range" id="brightness" min="70" max="150" value="105">
+          </div>
+          <div class="slider-item">
+            <label>Contrast <span id="val-contrast">102%</span></label>
+            <input type="range" id="contrast" min="70" max="140" value="102">
+          </div>
+          <div class="slider-item">
+            <label>Warmth <span id="val-warmth">10%</span></label>
+            <input type="range" id="warmth" min="0" max="45" value="10">
+          </div>
+          <div class="slider-item">
+            <label>Soft Glow <span id="val-saturate">110%</span></label>
+            <input type="range" id="saturate" min="60" max="160" value="110">
+          </div>
+        </div>
+      </div>
+
+      <!-- Aesthetic Filters -->
+      <div class="control-group">
+        <div class="section-title">🌸 Aesthetic Filters</div>
+        <div class="pill-grid" id="filterPills">
+          <button class="pill active" data-filter="none">✨ Natural Glow</button>
+          <button class="pill" data-filter="peach">🍑 Peach Milk</button>
+          <button class="pill" data-filter="lavender">🦄 Dreamy Lavender</button>
+          <button class="pill" data-filter="vintage">🎞️ Retro 1998</button>
+          <button class="pill" data-filter="bw">🖤 Seoul Noir B&amp;W</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: LIVE POSTER SELECTOR & CUSTOMIZER -->
+    <section class="panel">
+      <div class="section-title">🖼️ Live Poster Preview</div>
+      <div class="preview-stage">
+        <canvas id="posterCanvas"></canvas>
+        <small class="stage-hint">Tip: Drag stickers directly on your poster!</small>
+      </div>
+
+      <!-- Layout Selector -->
+      <div class="section-title">📐 Poster Layout</div>
+      <div class="pill-grid layout-pills" id="layoutPills">
+        <button class="pill active" data-layout="strip4">🎞️ 4-Cut Strip</button>
+        <button class="pill" data-layout="grid4">🪟 2x2 Grid Poster</button>
+        <button class="pill" data-layout="single">portrait Studio Card</button>
+      </div>
+
+      <!-- Poster Theme Selector (Live Updates!) -->
+      <div class="section-title">🎨 Live Poster Theme</div>
+      <div class="poster-cards" id="themeCards">
+        <div class="poster-card active" data-theme="strawberry">
+          <div class="swatch swatch-strawberry"></div>
+          <strong>Strawberry Milk</strong>
+        </div>
+        <div class="poster-card" data-theme="lavender">
+          <div class="swatch swatch-lavender"></div>
+          <strong>Cloud Lavender</strong>
+        </div>
+        <div class="poster-card" data-theme="cream">
+          <div class="swatch swatch-cream"></div>
+          <strong>Vanilla Cream</strong>
+        </div>
+        <div class="poster-card" data-theme="y2k">
+          <div class="swatch swatch-y2k"></div>
+          <strong>Y2K Bubblegum</strong>
+        </div>
+        <div class="poster-card" data-theme="midnight">
+          <div class="swatch swatch-midnight"></div>
+          <strong>Starry Night</strong>
+        </div>
+        <div class="poster-card" data-theme="minimal">
+          <div class="swatch swatch-minimal"></div>
+          <strong>Classic White</strong>
+        </div>
+      </div>
+
+      <!-- Stickers & Caption -->
+      <div class="control-group">
+        <div class="section-title">🎀 Cute Stickers &amp; Caption</div>
+        <div class="sticker-tray" id="stickerTray">
+          <button class="sticker-btn">💖</button>
+          <button class="sticker-btn">🎀</button>
+          <button class="sticker-btn">✨</button>
+          <button class="sticker-btn">🧸</button>
+          <button class="sticker-btn">🍓</button>
+          <button class="sticker-btn">🦋</button>
+          <button class="sticker-btn">🌸</button>
+          <button class="sticker-btn">👑</button>
+          <button id="clearStickersBtn" class="btn btn-outline btn-clear">Clear</button>
+        </div>
+        <input type="text" id="captionInput" class="text-input" placeholder="Add a cute caption (e.g. Besties Forever ✨)" value="MOCHI BOOTH • 2026">
+      </div>
+
+      <!-- Export & QR -->
+      <div class="capture-controls export-controls">
+        <button id="downloadBtn" class="btn btn-primary">⬇️ Download HD PNG</button>
+        <button id="qrBtn" class="btn btn-secondary">📱 Get QR Code</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- QR Code Modal -->
+  <div id="qrModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>📱 Scan to Open Mochi Booth</h3>
+      <p class="modal-note">
+        Scan this QR code to open the booth link on your phone! (To transfer saved photos directly via QR, connect a cloud bucket like Firebase or Cloudinary.)
+      </p>
+      <div id="qrcode"></div>
+      <button id="closeQrBtn" class="btn btn-primary btn-full">Done ✨</button>
+    </div>
+  </div>
+
+</body>
+</html>
