@@ -17,7 +17,7 @@ const state = {
   posterFont: 'Fredoka',
   customBg: null,
   filter: 'none',
-  arProp: 'none', // 'none', 'bunny', 'glasses', 'blush', 'crown', 'cat'
+  arProp: 'none', // 'none', 'glasses', 'blush', 'crown'
   latestLandmarks: null,
   mirrored: true,
   isCapturing: false,
@@ -120,25 +120,7 @@ function drawFallbackArProp(targetCtx, width, height, propType) {
   const faceWidth = width * 0.28;
 
   targetCtx.save();
-  if (propType === 'bunny') {
-    const earW = faceWidth * 0.24;
-    const earH = faceWidth * 0.72;
-    const spread = faceWidth * 0.24;
-    [-spread, spread].forEach((offsetX, idx) => {
-      targetCtx.save();
-      targetCtx.translate(cx + offsetX, cy - faceWidth * 0.62);
-      targetCtx.rotate(idx === 0 ? -0.14 : 0.14);
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.beginPath();
-      targetCtx.ellipse(0, 0, earW, earH, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-      targetCtx.fillStyle = '#ffb3d1';
-      targetCtx.beginPath();
-      targetCtx.ellipse(0, earH * 0.05, earW * 0.52, earH * 0.72, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-      targetCtx.restore();
-    });
-  } else if (propType === 'glasses') {
+  if (propType === 'glasses') {
     const lensRadius = faceWidth * 0.22;
     const gap = faceWidth * 0.24;
     targetCtx.strokeStyle = '#ff4d94';
@@ -181,22 +163,6 @@ function drawFallbackArProp(targetCtx, width, height, propType) {
     targetCtx.closePath();
     targetCtx.fill();
     targetCtx.stroke();
-  } else if (propType === 'cat') {
-    const ny = cy + faceWidth * 0.08;
-    targetCtx.fillStyle = '#ff7eb3';
-    targetCtx.beginPath();
-    targetCtx.ellipse(cx, ny, faceWidth * 0.055, faceWidth * 0.038, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-    targetCtx.strokeStyle = '#ffffff';
-    targetCtx.lineWidth = 4;
-    [-1, 1].forEach((dir) => {
-      [-0.18, 0, 0.18].forEach((tilt, idx) => {
-        targetCtx.beginPath();
-        targetCtx.moveTo(cx + dir * faceWidth * 0.16, ny + (idx - 1) * 10);
-        targetCtx.lineTo(cx + dir * faceWidth * 0.44, ny + (idx - 1) * 14 + tilt * 12);
-        targetCtx.stroke();
-      });
-    });
   }
   targetCtx.restore();
 }
@@ -240,13 +206,12 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
   const leftTemple = landmarks[234];
   const rightTemple = landmarks[454];
   const forehead = landmarks[10];
-  const noseTip = landmarks[1];
   const leftEye = landmarks[33];
   const rightEye = landmarks[263];
   const leftCheek = landmarks[116];
   const rightCheek = landmarks[345];
 
-  if (!leftTemple || !rightTemple || !forehead || !noseTip) return;
+  if (!leftTemple || !rightTemple || !forehead) return;
 
   const lx = leftTemple.x * width;
   const ly = leftTemple.y * height;
@@ -260,27 +225,7 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
 
   targetCtx.save();
 
-  if (propType === 'bunny') {
-    targetCtx.translate(fx, fy);
-    targetCtx.rotate(angle);
-    const earW = faceWidth * 0.24;
-    const earH = faceWidth * 0.72;
-    const spread = faceWidth * 0.24;
-    [-spread, spread].forEach((offsetX, idx) => {
-      targetCtx.save();
-      targetCtx.translate(offsetX, -earH * 0.55);
-      targetCtx.rotate(idx === 0 ? -0.14 : 0.14);
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.beginPath();
-      targetCtx.ellipse(0, 0, earW, earH, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-      targetCtx.fillStyle = '#ffb3d1';
-      targetCtx.beginPath();
-      targetCtx.ellipse(0, earH * 0.05, earW * 0.52, earH * 0.72, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-      targetCtx.restore();
-    });
-  } else if (propType === 'glasses') {
+  if (propType === 'glasses') {
     const ex = ((leftEye.x + rightEye.x) / 2) * width;
     const ey = ((leftEye.y + rightEye.y) / 2) * height;
     targetCtx.translate(ex, ey);
@@ -329,26 +274,6 @@ function drawArPropOnContext(targetCtx, landmarks, width, height, propType) {
     targetCtx.closePath();
     targetCtx.fill();
     targetCtx.stroke();
-  } else if (propType === 'cat') {
-    const nx = noseTip.x * width;
-    const ny = noseTip.y * height;
-    targetCtx.translate(nx, ny);
-    targetCtx.rotate(angle);
-    targetCtx.fillStyle = '#ff7eb3';
-    targetCtx.beginPath();
-    targetCtx.ellipse(0, 0, faceWidth * 0.055, faceWidth * 0.038, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-    targetCtx.strokeStyle = '#ffffff';
-    targetCtx.lineWidth = Math.max(2.5, faceWidth * 0.015);
-    targetCtx.lineCap = 'round';
-    [-1, 1].forEach((dir) => {
-      [-0.18, 0, 0.18].forEach((tilt, idx) => {
-        targetCtx.beginPath();
-        targetCtx.moveTo(dir * faceWidth * 0.16, (idx - 1) * faceWidth * 0.045);
-        targetCtx.lineTo(dir * faceWidth * 0.44, (idx - 1) * faceWidth * 0.075 + tilt * 12);
-        targetCtx.stroke();
-      });
-    });
   }
 
   targetCtx.restore();
@@ -401,7 +326,6 @@ function setActiveThemeCard(themeKey) {
   });
 }
 
-// Wire UI immediately so clicks always respond
 document.getElementById('arPropPills')?.addEventListener('click', (e) => {
   const btn = e.target.closest('.pill[data-ar]');
   if (!btn) return;
@@ -431,9 +355,9 @@ document.querySelectorAll('#modeBar .pill').forEach((btn) => {
       state.layout = 'polaroid';
       state.theme = 'strawberry';
       state.posterFont = 'Fredoka';
-      state.arProp = 'bunny';
+      state.arProp = 'glasses';
       state.saturate = 122;
-      setActivePill('#arPropPills', 'ar', 'bunny');
+      setActivePill('#arPropPills', 'ar', 'glasses');
     }
 
     document.getElementById('posterFontSelect').value = state.posterFont;
@@ -642,7 +566,7 @@ document.getElementById('surpriseBtn').addEventListener('click', () => {
   const themeKeys = Object.keys(themes);
   const layoutKeys = ['strip4', 'grid4', 'magazine', 'polaroid', 'ticket', 'wanted'];
   const filterKeys = ['none', 'peach', 'lavender', 'vintage', 'bw'];
-  const arKeys = ['none', 'bunny', 'glasses', 'blush', 'crown', 'cat'];
+  const arKeys = ['none', 'glasses', 'blush', 'crown'];
 
   state.theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
   state.layout = layoutKeys[Math.floor(Math.random() * layoutKeys.length)];
