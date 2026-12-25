@@ -15,9 +15,9 @@
     <h1>✨ Mochi Booth ✨</h1>
     <p>Korean-Style Photobooth • Live AR Face Props • Poster Studio</p>
     <div class="mode-bar" id="modeBar">
-      <button class="pill active" data-mode="classic">🎞️ Classic Strip</button>
-      <button class="pill" data-mode="poster">📰 Poster Studio</button>
-      <button class="pill" data-mode="cute">🎀 Cute AR Booth</button>
+      <button class="pill active" data-mode="classic" type="button">🎞️ Classic Strip</button>
+      <button class="pill" data-mode="poster" type="button">📰 Poster Studio</button>
+      <button class="pill" data-mode="cute" type="button">🎀 Cute AR Booth</button>
     </div>
   </header>
 
@@ -32,6 +32,10 @@
         <div id="countdown" class="countdown-overlay">3</div>
         <div id="flash" class="flash-overlay"></div>
         <div id="arBadge" class="ar-badge">✨ Loading AR Face Tracker...</div>
+        <div id="hudBar" class="hud-bar">
+          <span id="hudShots">Shots: 0/4</span>
+          <span id="hudFilter">Filter: Natural Glow</span>
+        </div>
       </div>
 
       <div class="capture-controls">
@@ -42,20 +46,20 @@
           <option value="0">⚡ Instant</option>
         </select>
 
-        <button id="startBoothBtn" class="btn btn-primary">📸 Start Photo Session</button>
-        <button id="mirrorBtn" class="btn btn-outline">🪞 Mirror: On</button>
-        <button id="retakeBtn" class="btn btn-outline">🔄 Retake All</button>
-        <button id="surpriseBtn" class="btn btn-surprise">🎲 Surprise Me</button>
+        <button id="startBoothBtn" class="btn btn-primary" type="button">📸 Start Photo Session</button>
+        <button id="mirrorBtn" class="btn btn-outline" type="button">🪞 Mirror: On</button>
+        <button id="retakeBtn" class="btn btn-outline" type="button">🔄 Retake All</button>
+        <button id="surpriseBtn" class="btn btn-surprise" type="button">🎲 Surprise Me</button>
       </div>
 
       <!-- Live Face-Tracking AR Props -->
       <div class="control-group">
         <div class="section-title">✨ Live Face-Tracking AR Props</div>
         <div class="pill-grid" id="arPropPills">
-          <button class="pill active" data-ar="none">🚫 None</button>
-          <button class="pill" data-ar="glasses">🕶️ Heart Glasses</button>
-          <button class="pill" data-ar="blush">🌸 Anime Blush</button>
-          <button class="pill" data-ar="crown">👑 Cute Crown</button>
+          <button class="pill active" data-ar="none" type="button">🚫 None</button>
+          <button class="pill" data-ar="glasses" type="button">🕶️ Heart Glasses</button>
+          <button class="pill" data-ar="blush" type="button">🌸 Anime Blush</button>
+          <button class="pill" data-ar="crown" type="button">👑 Cute Crown</button>
         </div>
       </div>
 
@@ -79,9 +83,13 @@
             <label>Soft Glow <span id="val-saturate">110%</span></label>
             <input type="range" id="saturate" min="60" max="160" value="110">
           </div>
-          <div class="slider-item slider-span">
+          <div class="slider-item">
             <label>Edge Vignette <span id="val-vignette">15%</span></label>
             <input type="range" id="vignetteRange" min="0" max="70" value="15">
+          </div>
+          <div class="slider-item">
+            <label>Film Grain <span id="val-grain">0%</span></label>
+            <input type="range" id="grainRange" min="0" max="40" value="0">
           </div>
         </div>
       </div>
@@ -90,18 +98,18 @@
       <div class="control-group">
         <div class="section-title">🌸 Aesthetic Filters</div>
         <div class="pill-grid" id="filterPills">
-          <button class="pill active" data-filter="none">✨ Natural Glow</button>
-          <button class="pill" data-filter="sakura">🌸 Sakura Film</button>
-          <button class="pill" data-filter="peach">🍑 Peach Milk</button>
-          <button class="pill" data-filter="honey">🍯 Honey Butter</button>
-          <button class="pill" data-filter="matcha">🍵 Matcha Latte</button>
-          <button class="pill" data-filter="lavender">🦄 Dreamy Lavender</button>
-          <button class="pill" data-filter="seoul">🌇 Seoul Sunset</button>
-          <button class="pill" data-filter="y2k">💿 Y2K Gloss</button>
-          <button class="pill" data-filter="cyber">🩵 Pastel Cyber</button>
-          <button class="pill" data-filter="vintage">🎞️ Retro 1998</button>
-          <button class="pill" data-filter="cinema">🎬 35mm Cinema</button>
-          <button class="pill" data-filter="bw">🖤 Seoul Noir B&amp;W</button>
+          <button class="pill active" data-filter="none" type="button">✨ Natural Glow</button>
+          <button class="pill" data-filter="sakura" type="button">🌸 Sakura Film</button>
+          <button class="pill" data-filter="peach" type="button">🍑 Peach Milk</button>
+          <button class="pill" data-filter="honey" type="button">🍯 Honey Butter</button>
+          <button class="pill" data-filter="matcha" type="button">🍵 Matcha Latte</button>
+          <button class="pill" data-filter="lavender" type="button">🦄 Dreamy Lavender</button>
+          <button class="pill" data-filter="seoul" type="button">🌇 Seoul Sunset</button>
+          <button class="pill" data-filter="y2k" type="button">💿 Y2K Gloss</button>
+          <button class="pill" data-filter="cyber" type="button">🩵 Pastel Cyber</button>
+          <button class="pill" data-filter="vintage" type="button">🎞️ Retro 1998</button>
+          <button class="pill" data-filter="cinema" type="button">🎬 35mm Cinema</button>
+          <button class="pill" data-filter="bw" type="button">🖤 Seoul Noir B&amp;W</button>
         </div>
       </div>
     </section>
@@ -111,18 +119,43 @@
       <div class="section-title">🖼️ Live Poster Preview</div>
       <div class="preview-stage">
         <canvas id="posterCanvas"></canvas>
-        <small id="stageHint" class="stage-hint">Drag stickers to move • Click any photo slot to retake one shot</small>
+        <small id="stageHint" class="stage-hint">Drag stickers • Click a slot to retake • Arrows pan slot • Space to snap • Del removes sticker</small>
+      </div>
+
+      <div class="slot-dock" id="slotDock"></div>
+      <div class="upload-row dock-actions">
+        <label class="btn btn-outline btn-upload">
+          🖼️ Import Photos
+          <input type="file" id="photoImportInput" accept="image/*" multiple hidden>
+        </label>
+        <button id="swapPhotosBtn" class="btn btn-outline btn-clear" type="button">⇄ Swap 1 &amp; 2</button>
+        <button id="resetLightingBtn" class="btn btn-outline btn-clear" type="button">↺ Reset Light</button>
+        <button id="undoStickerBtn" class="btn btn-outline btn-clear" type="button">↶ Undo Sticker</button>
+      </div>
+
+      <div class="upload-row dock-actions" id="framingBar">
+        <button id="slotZoomInBtn" class="btn btn-outline btn-clear" type="button">🔍+ Zoom</button>
+        <button id="slotZoomOutBtn" class="btn btn-outline btn-clear" type="button">🔍- Zoom</button>
+        <button id="slotResetBtn" class="btn btn-outline btn-clear" type="button">⌖ Center</button>
+        <button id="wantedStatusBtn" class="btn btn-outline btn-clear" type="button">🏴‍☠️ Dead/Alive</button>
       </div>
 
       <!-- Poster Template Selector -->
       <div class="section-title">📰 Poster Template &amp; Layout</div>
       <div class="pill-grid layout-pills" id="layoutPills">
-        <button class="pill active" data-layout="strip4">🎞️ 4-Cut Strip</button>
-        <button class="pill" data-layout="grid4">🪟 2x2 Grid</button>
-        <button class="pill" data-layout="magazine">📖 Magazine Cover</button>
-        <button class="pill" data-layout="polaroid">📸 Polaroid Collage</button>
-        <button class="pill" data-layout="ticket">🎫 VIP Tour Ticket</button>
-        <button class="pill" data-layout="wanted">🏴‍☠️ Pirate Wanted</button>
+        <button class="pill active" data-layout="strip4" type="button">🎞️ 4-Cut Strip</button>
+        <button class="pill" data-layout="grid4" type="button">🪟 2x2 Grid</button>
+        <button class="pill" data-layout="magazine" type="button">📖 Magazine Cover</button>
+        <button class="pill" data-layout="polaroid" type="button">📸 Polaroid Collage</button>
+        <button class="pill" data-layout="ticket" type="button">🎫 VIP Tour Ticket</button>
+        <button class="pill" data-layout="wanted" type="button">🏴‍☠️ Pirate Wanted</button>
+        <button class="pill" data-layout="photocard" type="button">💎 Photocard</button>
+        <button class="pill" data-layout="filmroll" type="button">📽️ 35mm Film Roll</button>
+        <button class="pill" data-layout="scrapbook" type="button">📎 Scrapbook</button>
+        <button class="pill" data-layout="story" type="button">📱 9:16 Story</button>
+        <button class="pill" data-layout="receipt" type="button">🧾 Receipt Strip</button>
+        <button class="pill" data-layout="concert" type="button">🎟️ Concert Pass</button>
+        <button class="pill" data-layout="moodboard" type="button">🗂️ Moodboard</button>
       </div>
 
       <!-- Poster Color Theme Selector -->
@@ -163,7 +196,7 @@
           📤 Custom Poster BG
           <input type="file" id="posterBgInput" accept="image/*" hidden>
         </label>
-        <button id="clearBgBtn" class="btn btn-outline btn-clear">Reset BG</button>
+        <button id="clearBgBtn" class="btn btn-outline btn-clear" type="button">Reset BG</button>
         <select id="posterFontSelect" class="cute-select font-select" title="Poster Font">
           <option value="Fredoka">Font: Cute Rounded</option>
           <option value="Playfair Display">Font: Editorial Vogue</option>
@@ -182,31 +215,32 @@
       <div class="control-group">
         <div class="section-title">🎀 Cute Stickers</div>
         <div class="sticker-tray" id="stickerTray">
-          <button class="sticker-btn">💖</button>
-          <button class="sticker-btn">🎀</button>
-          <button class="sticker-btn">✨</button>
-          <button class="sticker-btn">🧸</button>
-          <button class="sticker-btn">🍓</button>
-          <button class="sticker-btn">🦋</button>
-          <button class="sticker-btn">🌸</button>
-          <button class="sticker-btn">👑</button>
-          <button class="sticker-btn">🏴‍☠️</button>
-          <button class="sticker-btn">⭐</button>
+          <button class="sticker-btn" type="button">💖</button>
+          <button class="sticker-btn" type="button">🎀</button>
+          <button class="sticker-btn" type="button">✨</button>
+          <button class="sticker-btn" type="button">🧸</button>
+          <button class="sticker-btn" type="button">🍓</button>
+          <button class="sticker-btn" type="button">🦋</button>
+          <button class="sticker-btn" type="button">🌸</button>
+          <button class="sticker-btn" type="button">👑</button>
+          <button class="sticker-btn" type="button">🏴‍☠️</button>
+          <button class="sticker-btn" type="button">⭐</button>
         </div>
 
         <div class="sticker-tools">
-          <button id="stickerSmallerBtn" class="btn btn-outline btn-clear">A-</button>
-          <button id="stickerBiggerBtn" class="btn btn-outline btn-clear">A+</button>
-          <button id="stickerRotateBtn" class="btn btn-outline btn-clear">↻ Rotate</button>
-          <button id="deleteStickerBtn" class="btn btn-outline btn-clear">Delete</button>
-          <button id="clearStickersBtn" class="btn btn-outline btn-clear">Clear All</button>
+          <button id="stickerSmallerBtn" class="btn btn-outline btn-clear" type="button">A-</button>
+          <button id="stickerBiggerBtn" class="btn btn-outline btn-clear" type="button">A+</button>
+          <button id="stickerRotateBtn" class="btn btn-outline btn-clear" type="button">↻ Rotate</button>
+          <button id="deleteStickerBtn" class="btn btn-outline btn-clear" type="button">Delete</button>
+          <button id="clearStickersBtn" class="btn btn-outline btn-clear" type="button">Clear All</button>
         </div>
       </div>
 
       <!-- Export & QR -->
       <div class="capture-controls export-controls">
-        <button id="downloadBtn" class="btn btn-primary">⬇️ Download HD Poster</button>
-        <button id="qrBtn" class="btn btn-secondary">📱 QR Code</button>
+        <button id="downloadBtn" class="btn btn-primary" type="button">⬇️ Download HD Poster</button>
+        <button id="copyPngBtn" class="btn btn-outline" type="button">📋 Copy PNG</button>
+        <button id="qrBtn" class="btn btn-secondary" type="button">📱 QR Code</button>
       </div>
     </section>
   </main>
@@ -216,14 +250,16 @@
     <div class="modal-box">
       <h3>📱 Share Poster via QR Code</h3>
       <p id="qrStatus" class="modal-note">
-        Scan this QR code to open Mochi Booth on your phone.
+        Scan to open Mochi Booth (links to the app URL, not the raw PNG).
       </p>
 
       <div id="qrcode"></div>
       <a id="shareUrlLink" class="share-link" target="_blank" rel="noopener"></a>
-      <button id="closeQrBtn" class="btn btn-primary btn-full">Done ✨</button>
+      <button id="closeQrBtn" class="btn btn-primary btn-full" type="button">Done ✨</button>
     </div>
   </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 </body>
 </html>
