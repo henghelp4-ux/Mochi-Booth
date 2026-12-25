@@ -41,7 +41,8 @@ const themes = {
   cream:      { bg: '#fef3c7', border: '#d97706', text: '#78350f', sub: '#b45309', accent: '🧸 🍯 🌼' },
   y2k:        { bg: '#e0f2fe', border: '#0284c7', text: '#0c4a6e', sub: '#ec4899', accent: '🦋 💿 ⚡' },
   midnight:   { bg: '#1e1b4b', border: '#818cf8', text: '#f8fafc', sub: '#c7d2fe', accent: '🌙 ⭐ 🪐' },
-  minimal:    { bg: '#ffffff', border: '#18181b', text: '#18181b', sub: '#52525b', accent: 'ISSUE NO. 01 • ARCHIVE' }
+  minimal:    { bg: '#ffffff', border: '#18181b', text: '#18181b', sub: '#52525b', accent: 'ISSUE NO. 01 • ARCHIVE' },
+  pirate:     { bg: '#ecd8b1', border: '#4a2e16', text: '#361f0d', sub: '#5c3818', accent: 'MARINE • GRAND LINE' }
 };
 
 const filterPresets = {
@@ -437,6 +438,18 @@ document.querySelectorAll('#layoutPills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.layout = btn.dataset.layout;
     setActivePill('#layoutPills', 'layout', state.layout);
+
+    if (state.layout === 'wanted') {
+      state.theme = 'pirate';
+      state.posterFont = 'Playfair Display';
+      if (state.caption === 'MOCHI STUDIO') state.caption = 'MONKEY D. MOCHI';
+      if (state.subtitle === 'LIMITED EDITION • DEC 2026') state.subtitle = '3,000,000,000';
+      document.getElementById('posterFontSelect').value = state.posterFont;
+      document.getElementById('captionInput').value = state.caption;
+      document.getElementById('subtitleInput').value = state.subtitle;
+      setActiveThemeCard(state.theme);
+    }
+
     renderPoster();
   });
 });
@@ -898,31 +911,69 @@ function renderPoster() {
     drawBarcode(canvas.width - 170, 712, 122, 68, t.text);
   } else if (state.layout === 'wanted') {
     canvas.width = 640;
-    canvas.height = 840;
+    canvas.height = 900;
     paintBackground(t);
+    if (!state.customBg) drawParchmentTexture();
+
+    // Outer & inner weathered poster borders
     ctx.strokeStyle = t.text;
     ctx.lineWidth = 5;
-    ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
+    ctx.strokeRect(26, 26, canvas.width - 52, canvas.height - 52);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+    // "WANTED" Header
     ctx.fillStyle = t.text;
     ctx.textAlign = 'center';
-    ctx.font = `900 54px "${font}", serif`;
-    ctx.fillText('WANTED', canvas.width / 2, 102);
-    ctx.fillStyle = t.sub;
-    ctx.font = `700 18px "Space Mono", monospace`;
-    ctx.fillText('★ FOR BEING TOO CUTE ★', canvas.width / 2, 136);
-    const photoSlot = { x: 64, y: 162, w: 512, h: 480 };
+    ctx.font = `900 84px "Playfair Display", Georgia, serif`;
+    ctx.fillText('WANTED', canvas.width / 2, 118);
+
+    // Photo Frame
+    const photoSlot = { x: 64, y: 146, w: 512, h: 420 };
     state.slotRects = [photoSlot];
     drawSlotContent(photoSlot, 0, t);
     ctx.strokeStyle = t.text;
     ctx.lineWidth = 4;
     ctx.strokeRect(photoSlot.x, photoSlot.y, photoSlot.w, photoSlot.h);
+
+    // "DEAD OR ALIVE" Banner
     ctx.fillStyle = t.text;
-    ctx.font = `700 32px "${font}", sans-serif`;
-    ctx.fillText(titleText, canvas.width / 2, 706);
-    ctx.fillStyle = t.sub;
-    ctx.font = `700 18px "Space Mono", monospace`;
-    ctx.fillText(subText, canvas.width / 2, 746);
-    ctx.fillText(t.accent, canvas.width / 2, 782);
+    ctx.font = `900 40px "Playfair Display", Georgia, serif`;
+    ctx.fillText('DEAD OR ALIVE', canvas.width / 2, 622);
+
+    // Pirate Name (auto-scales if long)
+    const pirateName = (state.caption || 'MONKEY D. MOCHI').toUpperCase();
+    let nameSize = 54;
+    ctx.font = `900 ${nameSize}px "Playfair Display", Georgia, serif`;
+    while (ctx.measureText(pirateName).width > canvas.width - 110 && nameSize > 28) {
+      nameSize -= 2;
+      ctx.font = `900 ${nameSize}px "Playfair Display", Georgia, serif`;
+    }
+    ctx.fillText(pirateName, canvas.width / 2, 692);
+
+    // Berry Symbol + Bounty Amount
+    const rawBounty = (state.subtitle || '3,000,000,000').replace(/^฿\s*/i, '').trim();
+    const bountyDisplay = `฿ ${rawBounty} -`;
+    ctx.font = `700 38px "Space Mono", monospace`;
+    ctx.fillText(bountyDisplay, canvas.width / 2, 760);
+
+    // Bottom Marine Fine Print & Stamp
+    ctx.strokeStyle = t.text;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(64, 792);
+    ctx.lineTo(canvas.width - 64, 792);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `700 10px "Space Mono", monospace`;
+    ctx.fillText('KONO SAKUHIN WA FICTION DETHUNODE JITSUZAISURU', 64, 816);
+    ctx.fillText('JINBUTSU DANTAI SONOTA NO SOSHIKI TO DOITSU NO', 64, 832);
+    ctx.fillText('MEISHOU GA GEKICHU NI TOUJYOU SHITATOSHITEMO.', 64, 848);
+
+    ctx.textAlign = 'right';
+    ctx.font = `900 30px "Playfair Display", Georgia, serif`;
+    ctx.fillText('MARINE', canvas.width - 64, 842);
   }
 
   ctx.textAlign = 'center';
@@ -941,6 +992,31 @@ function renderPoster() {
     }
     ctx.restore();
   });
+}
+
+function drawParchmentTexture() {
+  ctx.save();
+  const grad = ctx.createRadialGradient(
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.width * 0.28,
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.height * 0.72
+  );
+  grad.addColorStop(0, 'rgba(255, 248, 231, 0.22)');
+  grad.addColorStop(1, 'rgba(139, 94, 43, 0.24)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = 'rgba(74, 46, 22, 0.06)';
+  for (let i = 0; i < 420; i++) {
+    const x = (i * 73) % canvas.width;
+    const y = (i * 137) % canvas.height;
+    const r = (i % 3) + 1;
+    ctx.fillRect(x, y, r, r);
+  }
+  ctx.restore();
 }
 
 function paintBackground(t) {
